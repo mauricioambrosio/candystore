@@ -1,6 +1,26 @@
-CREATE DATABASE IGUM;
+-- Candy Store MySQL schema. Run as one script, e.g.: mysql -u root -p < sqlscrips.txt
+--
+-- Order totals are computed by the API (helpers/orderHelpers.js addPrices):
+--   line price  = (product price + flavor prices) * amount
+--   order total = sum of line prices
+-- The API stores both. There are no price triggers: they would add prices a second time.
+
+CREATE DATABASE IF NOT EXISTS IGUM DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE IGUM;
+
+
+CREATE TABLE Roles
+(rid INT NOT NULL AUTO_INCREMENT,
+name VARCHAR(64) UNIQUE,
+salary FLOAT,
+description VARCHAR(128),
+PRIMARY KEY(rid));
+
+-- rid 1 is the default role of new employees; rid 2 is helpers/constants.js ADMIN_ID
+INSERT INTO Roles (rid, name, description) VALUES
+(1, 'cashier', 'Default role for new employees'),
+(2, 'admin', 'Can manage employees and view users');
 
 
 CREATE TABLE Users
@@ -29,36 +49,64 @@ gender CHAR(1),
 address VARCHAR(256),
 phone_number VARCHAR(32),
 created_at DATE,
-PRIMARY KEY(eid));
+rid INT NOT NULL DEFAULT 1,
+PRIMARY KEY(eid),
+CONSTRAINT fk_role_id FOREIGN KEY (rid) REFERENCES Roles (rid));
 
+
+-- active = 0 marks a deleted product (routes/products.js); orders only accept active products
 CREATE TABLE Products
 (pid INT NOT NULL AUTO_INCREMENT,
 name VARCHAR(64) UNIQUE,
-price float,
+price FLOAT,
 image VARCHAR(256) DEFAULT NULL,
+active TINYINT(1) NOT NULL DEFAULT 1,
 PRIMARY KEY(pid));
 
+-- pid 0 is the customized product (helpers/constants.js CUSTOMIZED_ID).
+-- Its price is the base price; the prices of its flavors are added per order line.
+-- NO_AUTO_VALUE_ON_ZERO lets 0 be stored in the AUTO_INCREMENT column.
+SET @old_sql_mode = @@SESSION.sql_mode;
+SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',NO_AUTO_VALUE_ON_ZERO');
+INSERT INTO Products (pid, name, price) VALUES (0, 'Custom', 0.39);
+SET SESSION sql_mode = @old_sql_mode;
+
+
+-- active = 0 marks a deleted flavor (routes/flavors.js)
 CREATE TABLE Flavors
 (fid INT NOT NULL AUTO_INCREMENT,
 name VARCHAR(64) UNIQUE,
-price float,
+price FLOAT,
+active TINYINT(1) NOT NULL DEFAULT 1,
 PRIMARY KEY(fid));
 
+
+-- status values match routes/orders.js validateStatusPut
+-- status_changer_eid is the employee who last changed the status; NULL when the customer cancelled
+-- paid exists in the live database but is not used by the API yet
 CREATE TABLE User_Orders
 (uoid INT NOT NULL AUTO_INCREMENT,
 uid INT,
-date_time DATE,
+date_time DATETIME,
 total_price FLOAT DEFAULT 0,
 del_address VARCHAR(256),
+phone_number VARCHAR(32),
 cc_number VARCHAR(32),
 cc_expdate DATE,
+paid FLOAT DEFAULT 0,
+status ENUM('Cancelled', 'Open', 'Processed') NOT NULL DEFAULT 'Open',
+status_changer_eid INT DEFAULT NULL,
 PRIMARY KEY(uoid),
-FOREIGN KEY(uid) REFERENCES Users(uid));
- 
+FOREIGN KEY(uid) REFERENCES Users(uid),
+FOREIGN KEY(status_changer_eid) REFERENCES Employees(eid));
+
+-- price is the line total: (product price + flavor prices) * amount
 CREATE TABLE User_Order_Lines
 (uolid INT NOT NULL AUTO_INCREMENT,
 uoid INT,
 pid INT,
+amount INT NOT NULL DEFAULT 1,
+price FLOAT,
 PRIMARY KEY(uolid),
 FOREIGN KEY(uoid) REFERENCES User_Orders(uoid),
 FOREIGN KEY(pid) REFERENCES Products(pid));
@@ -71,84 +119,59 @@ PRIMARY KEY(cfid),
 FOREIGN KEY(uolid) REFERENCES User_Order_Lines(uolid),
 FOREIGN KEY(fid) REFERENCES Flavors(fid));
 
-CREATE TABLE Roles
-(rid INT NOT NULL AUTO_INCREMENT,
-name VARCHAR(64) UNIQUE,
-salary FLOAT,
-description VARCHAR(128),
-PRIMARY KEY(rid));
 
-ALTER TABLE Employees ADD rid INT NOT NULL DEFAULT 1;
-ALTER TABLE Employees ADD CONSTRAINT fk_role_id FOREIGN KEY (rid) REFERENCES Roles (rid);
+-- Vendors is not used; Ingredients keeps the vendor name as text.
+-- CREATE TABLE Vendors
+-- (vid INT NOT NULL AUTO_INCREMENT,
+-- name VARCHAR(64),
+-- email VARCHAR(64),
+-- phone_number VARCHAR(32),
+-- address VARCHAR(256),
+-- PRIMARY KEY(vid));
 
---DO NOT CREATE
---CREATE TABLE Vendors 
---(vid INT NOT NULL AUTO_INCREMENT,
---name VARCHAR(64),
---email VARCHAR(64),
---phone_number VARCHAR(32),
---address VARCHAR(256), 
---PRIMARY KEY(vid))
-
-
-CREATE TABLE Ingredients 
+CREATE TABLE Ingredients
 (iid INT NOT NULL AUTO_INCREMENT,
 name VARCHAR(64),
 vendor VARCHAR(64),
 PRIMARY KEY(iid));
---vid INT,
---FOREIGN KEY(vid) REFERENCES Vendors(vid));  
 
-CREATE TABLE Ingredients_Products 
+CREATE TABLE Ingredients_Products
 (amount FLOAT,
 iid INT,
-pid INT, 
+pid INT,
 FOREIGN KEY(iid) REFERENCES Ingredients(iid),
-FOREIGN KEY(pid) REFERENCES Products(pid));
-ALTER TABLE `Ingredients_Products` ADD UNIQUE( `iid`, `pid`);
+FOREIGN KEY(pid) REFERENCES Products(pid),
+UNIQUE(iid, pid));
 
-
-CREATE TABLE Ingredients_Flavors 
+CREATE TABLE Ingredients_Flavors
 (amount FLOAT,
 iid INT,
-fid INT, 
+fid INT,
 FOREIGN KEY(iid) REFERENCES Ingredients(iid),
-FOREIGN KEY(fid) REFERENCES Flavors(fid));
-ALTER TABLE `Ingredients_Flavors` ADD UNIQUE( `iid`, `fid`);
+FOREIGN KEY(fid) REFERENCES Flavors(fid),
+UNIQUE(iid, fid));
 
 
-//number of sales for each products 
-SELECT Products.pid, Products.name, Products.price, 
-COUNT(User_Order_Lines.uolid) FROM Products INNER JOIN User_Order_Lines 
-ON Products.pid = User_Order_Lines.pid GROUP BY Products.pid;
-
-//number of sales for each flavor
-SELECT Flavors.fid, Flavors.name, Flavors.price, 
-COUNT(Customized_Flavors.cfid) FROM Flavors INNER JOIN Customized_Flavors 
-ON Flavors.fid = Customized_Flavors.fid GROUP BY Flavors.fid;
-
-
-
-__________________________________________
-DELIMITER //
-CREATE TRIGGER UOL_Total_Price AFTER INSERT ON User_Order_Lines
-FOR EACH ROW
-BEGIN
-	UPDATE User_Orders
-    	SET total_price = total_price + (SELECT price FROM Products WHERE pid=NEW.pid)
-        WHERE uoid=NEW.uoid;
-END; //
-DELIMITER ;
-
-____________________________________________
-DELIMITER //
-CREATE TRIGGER CF_Total_Price AFTER INSERT ON Customized_Flavors
-FOR EACH ROW
-BEGIN
-	UPDATE User_Orders
-    	SET total_price = total_price + (SELECT price FROM Flavors WHERE fid=NEW.fid)
-        WHERE uoid = (SELECT uoid FROM User_Order_Lines WHERE uolid=NEW.uolid);
-END; //
-DELIMITER ;
-
-
+-- Reference queries (the same ones routes/stats.js runs), not part of the setup:
+--
+-- number of sales for each product
+-- SELECT Products.pid, Products.name, Products.price,
+-- COUNT(User_Order_Lines.uolid) FROM Products INNER JOIN User_Order_Lines
+-- ON Products.pid = User_Order_Lines.pid GROUP BY Products.pid;
+--
+-- number of sales for each flavor
+-- SELECT Flavors.fid, Flavors.name, Flavors.price,
+-- COUNT(Customized_Flavors.cfid) FROM Flavors INNER JOIN Customized_Flavors
+-- ON Flavors.fid = Customized_Flavors.fid GROUP BY Flavors.fid;
+--
+-- To fix total_price on a database where the old triggers ran, recompute it from the order lines.
+-- Only orders whose lines all have a price: early orders saved before the amount/price columns
+-- existed have price 0 on every line, and would be set to 0.
+-- UPDATE User_Orders SET total_price =
+--   (SELECT SUM(price) FROM User_Order_Lines WHERE User_Order_Lines.uoid = User_Orders.uoid)
+-- WHERE EXISTS (SELECT 1 FROM User_Order_Lines WHERE User_Order_Lines.uoid = User_Orders.uoid)
+--   AND NOT EXISTS (SELECT 1 FROM User_Order_Lines WHERE User_Order_Lines.uoid = User_Orders.uoid
+--                   AND (price IS NULL OR price = 0));
+-- and remove the triggers:
+-- DROP TRIGGER IF EXISTS UOL_Total_Price;
+-- DROP TRIGGER IF EXISTS CF_Total_Price;

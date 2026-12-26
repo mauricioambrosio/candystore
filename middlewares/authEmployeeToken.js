@@ -10,7 +10,9 @@ function authEmployeeToken(req, res, next) {
 
     try {
         const decoded = jwt.verify(token, config.get('jwtPrivateKey'));
-        
+        // tokens issued before expiry was added have no exp: treat them as expired
+        if (!decoded.exp) return res.status(401).send('Token expired.');
+
         // check if eid (employee id) exists
         if (!decoded.eid) return res.status(401).send('Access denied. Not allowed to perform operation.');
 
@@ -19,6 +21,7 @@ function authEmployeeToken(req, res, next) {
         next();
     }
     catch (e) {
+        if (e instanceof jwt.TokenExpiredError) return res.status(401).send('Token expired.');
         res.status(400).send('Invalid token.');
     }
 }

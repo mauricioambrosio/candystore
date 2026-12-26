@@ -7,27 +7,21 @@
     "bcryptjs": "^2.4.3",
     "config": "^3.0.1",
     "cors": "^2.8.4",
-    "dateformat": "^3.0.3",
     "debug": "^4.1.1",
-    "decrypt": "0.0.1",
     "express": "^4.16.4",
     "express-async-errors": "^3.1.1",
     "helmet": "^3.21.2",
     "joi": "^14.3.1",
-    "jsonwebtoken": "^8.5.1",
+    "jsonwebtoken": "^9.0.3",
     "lodash": "^4.17.15",
     "moment": "^2.24.0",
     "mongodb": "^3.1.13",
     "mongoose": "^5.11.12",
-    "mongoose-double": "0.0.1",
     "morgan": "^1.9.1",
-    "mysql": "^2.16.0",
-    "pug": "^2.0.3",
-    "underscore": "^1.9.1"
+    "mysql": "^2.16.0"
   },
   "engines": {
-    "node": "18.x",
-    "npm": "9.5.0"
+    "node": ">=22"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
