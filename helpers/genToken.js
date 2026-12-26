@@ -1,5 +1,8 @@
 const jwt = require('jsonwebtoken');
 const config = require('config');
+const constants = require('./constants');
+
+const signOptions = { expiresIn: constants.TOKEN_EXPIRES_IN };
 
 // generate json web token for types: user or employee
 function genToken(entity, type) {
@@ -11,7 +14,8 @@ function genToken(entity, type) {
 
         token = jwt.sign(
             { uid: user.uid, email: user.email },
-            config.get('jwtPrivateKey'));
+            config.get('jwtPrivateKey'),
+            signOptions);
         return token;
 
     } 
@@ -22,7 +26,8 @@ function genToken(entity, type) {
 
         token = jwt.sign(
             { eid: employee.eid, email: employee.email, rid: employee.rid },
-            config.get('jwtPrivateKey'));
+            config.get('jwtPrivateKey'),
+            signOptions);
         return token;
     }
 
