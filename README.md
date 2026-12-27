@@ -25,7 +25,7 @@ You need Node.js 22, a MySQL 8.0 or MariaDB server on port 3306, and a MongoDB s
 2. Create the `IGUM` database and its tables. The script is for an empty server:
 
    ```
-   mysql -u root -p < sqlscrips.txt
+   mysql -u root -p < sqlscripts.txt
    ```
 
 3. Create a file named `.env` with your own values:
@@ -185,7 +185,7 @@ helpers/         Database connections, tokens, order checks and prices
 models/          The MongoDB review model
 config/          Links environment variables to settings
 test/            Automated tests
-sqlscrips.txt    MySQL tables and starting data
+sqlscripts.txt    MySQL tables and starting data
 ```
 
 ## Deployment

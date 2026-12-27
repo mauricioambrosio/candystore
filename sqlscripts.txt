@@ -1,4 +1,4 @@
--- Candy Store MySQL schema. Run as one script, e.g.: mysql -u root -p < sqlscrips.txt
+-- Candy Store MySQL schema. Run as one script, e.g.: mysql -u root -p < sqlscripts.txt
 --
 -- Order totals are computed by the API (helpers/orderHelpers.js addPrices):
 --   line price  = (product price + flavor prices) * amount
