@@ -107,6 +107,10 @@ curl -X POST http://localhost:3000/api/login/c \
 curl http://localhost:3000/api/orders/me -H "x-auth-token: <token>"
 ```
 
+New passwords need 8 to 64 characters.
+
+After 5 failed logins to one account from the same address, more attempts get a 429 answer for up to 15 minutes, even with the right password. The `Retry-After` header says how many seconds to wait. There are also limits of 20 failed logins per address and 50 per account. The counts are kept in memory, so a restart clears them, and they only work with a single running process.
+
 Tokens last 12 hours. Registering a customer also returns one, in the `x-auth-token` header of the answer.
 
 ### Endpoints
@@ -173,6 +177,7 @@ Deleted products and flavors are kept and marked inactive, so old orders still s
 | 401 | The login expired (`Token expired.`), or this account is not allowed to do that |
 | 403 | No token was sent |
 | 404 | There is no product, flavor, ingredient or review with that ID |
+| 429 | Too many failed logins. Try again later |
 | 500 | The API or a database failed |
 
 ## Project structure
@@ -181,7 +186,7 @@ Deleted products and flavors are kept and marked inactive, so old orders still s
 index.js         Starts the app and connects the routes
 routes/          Endpoints and validation, one file per topic
 middlewares/     Login checks and the general error answer
-helpers/         Database connections, tokens, order checks and prices
+helpers/         Database connections, tokens, login limits, order checks and prices
 models/          The MongoDB review model
 config/          Links environment variables to settings
 test/            Automated tests
@@ -194,7 +199,7 @@ sqlscripts.txt    MySQL tables and starting data
 
 ## Deployment
 
-The API runs on Heroku without a `Procfile`, because Heroku uses `npm start`. Set the six `CANDY_STORE_*` variables in the app's **Config Vars** before the first deploy, and use a different `CANDY_STORE_JWT_PRIVATE_KEY` for each deployment. Heroku sets `PORT` itself.
+The API runs on Heroku without a `Procfile`, because Heroku uses `npm start`. Set the six `CANDY_STORE_*` variables in the app's **Config Vars** before the first deploy, and use a different `CANDY_STORE_JWT_PRIVATE_KEY` for each deployment. Heroku sets `PORT` itself. Run one dyno: the login limits are kept in memory. They also need exactly one proxy in front of the API, as on Heroku, to see the real client address.
 
 ```
 heroku create <app-name> --remote <remote-name> --buildpack heroku/nodejs

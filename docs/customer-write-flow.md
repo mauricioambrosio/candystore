@@ -14,7 +14,7 @@ Paths starting with `src/` are in the [website repository](https://github.com/ma
 | Cancel an order | `/myorders` | `PUT /api/orders/cancel/:id` | Customer | MySQL `User_Orders` |
 | Review a product | `/productpage/:id` | `POST /api/reviews` | Customer | MongoDB reviews collection |
 
-Logging in (`POST /api/login/c`) saves nothing in the databases. It checks the password and returns the token that the other actions need.
+Logging in (`POST /api/login/c`) saves nothing in the databases. It checks the password and returns the token that the other actions need. Failed logins are limited, and the counts are kept in the API's memory.
 
 ## The path every write takes
 
@@ -45,7 +45,7 @@ flowchart LR
 
 **API:** `POST /` in `routes/users.js`
 
-1. Validate `email`, `password`, `firstname` and `lastname`.
+1. Validate `email`, `password`, `firstname` and `lastname`. The password needs 8 to 64 characters.
 2. Look for the email in `Users`. If it is there, answer 400 `Email already being used.`
 3. Hash the password with bcrypt.
 4. `INSERT` the customer into `Users`, with today's date in `created_at`.
@@ -153,6 +153,7 @@ sequenceDiagram
 | 401 `Token expired.` | The login is older than 12 hours | Signs the customer out, keeps the cart and opens the login page |
 | 401, other text | The account may not do this | Depends on the page |
 | 403 | No token was sent | Depends on the page |
+| 429 | Too many failed logins in 15 minutes. The message says how long to wait | Login shows the API's message |
 | 500 | The API or a database failed | Shows a general error message |
 
 Database error details stay in the server log. `helpers/sendError.js` and `middlewares/handleErrors.js` send only a general message.
