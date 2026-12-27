@@ -103,8 +103,12 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                             // commit transaction
                             connection.commit((err) => {
                                 if (err) {
-                                    return connection.rollback(() => sendError(res, 'Database error.', err));
+                                    return connection.rollback(() => {
+                                        connection.release();
+                                        sendError(res, 'Database error.', err);
+                                    });
                                 }
+                                connection.release();
                                 return res.status(200).send('Ingredients updated.');
                             });
                         } 
@@ -130,7 +134,10 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                                 // commit transaction
                                 connection.commit((err) => {
                                     if (err) {
-                                        return connection.rollback(() => sendError(res, 'Database error.', err));
+                                        return connection.rollback(() => {
+                                            connection.release();
+                                            sendError(res, 'Database error.', err);
+                                        });
                                     }
                                     connection.release();
                                     return res.status(200).send('Ingredients updated.');

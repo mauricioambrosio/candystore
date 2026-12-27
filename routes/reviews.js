@@ -26,6 +26,8 @@ router.get('/:id', async (req, res) => {
 
     const reviews = await Review.find({ _id: rid });
 
+    if (!reviews[0]) return res.status(404).send('Review with the given ID was not found.');
+
     const review = await appendUser(reviews[0]);
 
     res.status(200).send(review);
@@ -52,7 +54,8 @@ function appendUser(review) {
         query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
         sqlconn.query(query, function (err, rows, fields) {
             if (err) return reject(err);
-            var user = rows[0];
+            // reviews stay in MongoDB when their author is removed from MySQL
+            const user = rows[0] || { firstname: 'Deleted', lastname: 'user' };
             fullReview['firstname'] = user.firstname;
             fullReview['lastname'] = user.lastname;
             resolve(fullReview);

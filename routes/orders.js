@@ -317,7 +317,10 @@ router.post('/', authUserToken, async (req, res) => {
 
                                             connection.commit((err) => {
                                                 if (err) {
-                                                    return connection.rollback(() => sendError(res, 'Database error.', err));
+                                                    return connection.rollback(() => {
+                                                        connection.release();
+                                                        sendError(res, 'Database error.', err);
+                                                    });
                                                 }
                                                 connection.release();
                                                 return res.status(200).send('Order completed.');
@@ -336,7 +339,10 @@ router.post('/', authUserToken, async (req, res) => {
                                                 else{
                                                     connection.commit((err) => {
                                                         if (err) {
-                                                            return connection.rollback(() => sendError(res, 'Database error.', err));
+                                                            return connection.rollback(() => {
+                                                                connection.release();
+                                                                sendError(res, 'Database error.', err);
+                                                            });
                                                         }
                                                         connection.release();
                                                         return res.status(200).send('Order completed.');

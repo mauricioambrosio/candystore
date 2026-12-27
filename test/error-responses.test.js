@@ -26,8 +26,11 @@ let failure;  // { on, nth }: which database call fails, counting matches from 1
 let empty;    // the first SELECT matching this finds no rows
 let matches;
 let calls;
+let taken = 0;  // connections taken from the pool and not given back
 let logged;
 calls = [];  // helpers/sqlconn.js connects once at startup
+let started;
+const startup = new Promise(resolve => { started = resolve; });
 
 // same shape as an error from the mysql package
 function dbError(sql) {
@@ -53,13 +56,17 @@ const connection = {
     beginTransaction: callback => answer('BEGIN', callback),
     commit: callback => answer('COMMIT', callback),
     rollback: callback => setImmediate(callback),
-    release: () => {}
+    release: () => { taken--; }
 };
 
 mysql.createPool = () => ({
     escape: mysql.escape,
     query: connection.query,
-    getConnection: callback => answer('CONNECT', callback, connection)
+    getConnection: callback => answer('CONNECT', (err, conn) => {
+        if (conn) taken++;
+        callback(err, conn);
+        started();
+    }, connection)
 });
 
 // keeps the test offline: the model connects when it is loaded
@@ -79,6 +86,11 @@ app.use(handleErrors);
 let server;
 let base;
 const original = { log: console.log, error: console.error };
+
+test('the startup check gives its connection back', async () => {
+    await startup;
+    await assertAllReturned();
+});
 
 before(() => new Promise(resolve => {
     server = app.listen(0, '127.0.0.1', () => {
@@ -115,6 +127,14 @@ async function send(method, url, user, body) {
         signal: AbortSignal.timeout(5000)
     });
     return { status: res.status, text: await res.text() };
+}
+
+// a connection may be given back just after the response is sent
+async function assertAllReturned() {
+    for (let i = 0; i < 20 && taken !== 0; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    const left = taken;
+    taken = 0;
+    assert.equal(left, 0, 'a database connection was not given back');
 }
 
 function assertHidden({ status, text }) {
@@ -206,8 +226,43 @@ for (const [method, url, user, body, on, nth] of [
         failure = { on, nth };
         if (body === signup) empty = /WHERE email=/;  // the email is not taken yet
         assertHidden(await send(method, url, user, body));
+        await assertAllReturned();
     });
 }
+
+for (const [url, user, body] of [
+    ['/products/ingredients/1', employee, { list: [1] }],
+    ['/products/ingredients/1', employee, { list: [] }],
+    ['/flavors/ingredients/1', employee, { list: [1] }],
+    ['/flavors/ingredients/1', employee, { list: [] }],
+    ['/orders', customer, order([1])],
+    ['/orders', customer, order([])]
+]) {
+    const kind = JSON.stringify(body.list || body.cart[0].flavors);
+    test(`POST ${url} with ${kind} gives its connection back`, async () => {
+        assert.equal((await send('POST', url, user, body)).status, 200);
+        await assertAllReturned();
+    });
+}
+
+const review = { _id: 'x', uid: 1, pid: 1, score: 5, text: 'Good' };
+
+for (const url of ['/reviews', '/reviews/pid/1', '/reviews/uid/1', '/reviews/x']) {
+    test(`GET ${url} answers when the author no longer exists`, async t => {
+        t.mock.method(Review, 'find', () => Object.assign(Promise.resolve([review]), { sort: async () => [review] }));
+        empty = /FROM Users/;
+        const { status, text } = await send('GET', url);
+        assert.equal(status, 200);
+        assert.deepEqual([JSON.parse(text)].flat(), [{ ...review, firstname: 'Deleted', lastname: 'user' }]);
+    });
+}
+
+test('a review that does not exist gets 404', async t => {
+    t.mock.method(Review, 'find', async () => []);
+    const { status, text } = await send('GET', '/reviews/x');
+    assert.equal(status, 404);
+    assert.equal(text, 'Review with the given ID was not found.');
+});
 
 test('saving a review hides a database error', async t => {
     t.mock.method(Review.prototype, 'save', async () => { throw dbError(''); });
