@@ -101,7 +101,7 @@ router.get('/:id', authEmployeeToken, (req, res) => {
 });
 
 // change order status to cancelled
-// only order owner can perform this operation
+// only order owner can perform this operation, and only while the order is open
 router.put('/cancel/:id', authUserToken, (req, res) => {
     
     const uoid = req.params.id;
@@ -119,14 +119,16 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
             // if order does not belong to current user
             if (req.user.uid !== order.uid) return res.status(401).send('Access denied. Not allowed to perform operation.');
 
-            // query to change order status to cancelled and employee id of the status changer to null 
+            // query to change order status to cancelled and employee id of the status changer to null
+            // the status is checked here, because an employee can change it at the same moment
             query = 'UPDATE User_Orders SET \
                     status = "Cancelled", status_changer_eid = \
-                    NULL WHERE uoid = ' + sqlconn.escape(uoid);
+                    NULL WHERE uoid = ' + sqlconn.escape(uoid) + ' AND status = "Open"';
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
                 if (err) return sendError(res, 'Unable to update.', err);
+                if (rows.affectedRows === 0) return res.status(400).send('Only open orders can be cancelled.');
                 // query to get updated order
                 query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 // execute query
@@ -284,8 +286,8 @@ router.post('/', authUserToken, async (req, res) => {
                                 return sendError(res, 'Database error.', err);
                             } 
                             else {
-                                // query to get inserted order lines of customized product
-                                query = 'SELECT * FROM User_Order_Lines WHERE uoid=' + connection.escape(uoid) + ' AND pid=' + constants.CUSTOMIZED_ID + ';';
+                                // query to get inserted order lines of customized product, in the order of the cart
+                                query = 'SELECT * FROM User_Order_Lines WHERE uoid=' + connection.escape(uoid) + ' AND pid=' + constants.CUSTOMIZED_ID + ' ORDER BY uolid;';
 
                                 // execute query
                                 connection.query(query, (err, rows, fields) => {
@@ -299,23 +301,15 @@ router.post('/', authUserToken, async (req, res) => {
                                         return sendError(res, 'Database error.', err);
                                     }
                                     else{
-                                        // query to insert flavors
-                                        query = 'INSERT INTO Customized_Flavors (uolid, fid) VALUES';            
-                                        const insertedFlavors = [];
-                                        // add flavors to query
-                                        for (let i = 0; i < userOrderLines.length; i++) {
-                                            for (let j = 0; j < customProducts[i].flavors.length; j++ ){
-                                                const flavor = customProducts[i].flavors[j];
-
-                                                query += '(' + connection.escape(userOrderLines[i].uolid) + ',' + connection.escape(flavor) + ')';
-                                                insertedFlavors.push(flavor);
-                                                if (j < customProducts[i].flavors.length - 1) query += ',';
-                                            }
-                                            if ( i === userOrderLines.length - 1 ) query += ';';
-                                            else if (customProducts[i+1].flavors.length !== 0) query += ',';
-                                        }
+                                        // one row for each flavor of each customized product
+                                        const flavorRows = [];
+                                        userOrderLines.forEach((line, index) => {
+                                            customProducts[index].flavors.forEach(fid => {
+                                                flavorRows.push('(' + connection.escape(line.uolid) + ',' + connection.escape(fid) + ')');
+                                            });
+                                        });
                                         // if no flavors, commit transaction
-                                        if (insertedFlavors.length===0){
+                                        if (flavorRows.length === 0) {
 
                                             connection.commit((err) => {
                                                 if (err) {
@@ -329,6 +323,8 @@ router.post('/', authUserToken, async (req, res) => {
                                             });
                                        
                                         } else {
+                                            // query to insert flavors
+                                            query = 'INSERT INTO Customized_Flavors (uolid, fid) VALUES ' + flavorRows.join(',') + ';';
                                             // execute query
                                             connection.query(query, (err, rows, fields) => {
                                                 if (err){                                                    
@@ -420,7 +416,7 @@ function validatePost(order) {
         cart: Joi.array().items(Joi.object().keys({
             pid: Joi.number().required(),
             flavors: Joi.array().items(Joi.number()).required(),
-            amount: Joi.number().default(1).min(1).required()
+            amount: Joi.number().integer().min(1).max(constants.MAX_ORDER_AMOUNT).required()
         })).required().min(1),
         ccard: Joi.object().keys({
             cc_number: Joi.string().min(8).max(32).required(),

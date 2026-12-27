@@ -1,4 +1,4 @@
-// Overlapping changes to different records.
+// Order rules, and overlapping changes to different records.
 // Runs offline: the MySQL pool is replaced with a small in-memory fake.
 const fs = require('fs');
 const path = require('path');
@@ -111,6 +111,7 @@ mysql.createPool = () => ({
 });
 
 const express = require('express');
+const { MAX_ORDER_AMOUNT } = require('../helpers/constants');
 const app = express();
 app.use(express.json());
 for (const name of ['orders', 'products', 'flavors', 'ingredients'])
@@ -218,3 +219,81 @@ for (const [url, table] of [['/products', 'Products'], ['/flavors', 'Flavors'], 
         assert.deepEqual([1, 2].map(id => tables[table].find(row => row[key] === id).name), ['New 1', 'New 2']);
     });
 }
+
+const orderWith = cart => ({ cart, ccard: null, del_address: 'Test street 1', phone_number: '555' });
+const post = cart => send('POST', '/orders', customer, orderWith(cart));
+
+for (const [amount, message] of [
+    [0, '"amount" must be larger than or equal to 1'],
+    [-1, '"amount" must be larger than or equal to 1'],
+    [1.5, '"amount" must be an integer'],
+    [101, '"amount" must be less than or equal to 100'],
+    [1000000000, '"amount" must be less than or equal to 100']
+]) {
+    test(`an order amount of ${amount} is rejected`, async () => {
+        assert.deepEqual(await post([{ pid: 1, flavors: [], amount }]), { status: 400, text: message });
+        assert.equal(tables.User_Orders.length, 2);
+    });
+}
+
+test('order amounts of 1 and 100 are accepted, for each line', async () => {
+    assert.equal(MAX_ORDER_AMOUNT, 100);
+    const cart = [{ pid: 1, flavors: [], amount: 1 }, { pid: 2, flavors: [], amount: 100 }];
+    assert.deepEqual(await post(cart), { status: 200, text: 'Order completed.' });
+    assert.deepEqual(tables.User_Order_Lines.map(({ amount, price }) => [amount, price]), [[1, 1], [100, 200]]);
+});
+
+for (const [name, flavors] of [
+    ['plain then flavored', [[], [1]]],
+    ['flavored then plain', [[1], []]],
+    ['plain only', [[], []]],
+    ['several mixed', [[], [1, 2], [], [], [2], [1], []]]
+]) {
+    test(`custom candies in one order: ${name}`, async () => {
+        // a normal product between the custom ones must not shift the flavors
+        const custom = flavors.map(list => ({ pid: 0, flavors: list, amount: 1 }));
+        const cart = [custom[0], { pid: 1, flavors: [], amount: 1 }, ...custom.slice(1)];
+
+        assert.deepEqual(await post(cart), { status: 200, text: 'Order completed.' });
+        const saved = tables.User_Order_Lines.filter(line => line.pid === 0).map(line =>
+            tables.Customized_Flavors.filter(row => row.uolid === line.uolid).map(row => row.fid));
+        assert.deepEqual(saved, flavors);
+    });
+}
+
+const NOT_OPEN = { status: 400, text: 'Only open orders can be cancelled.' };
+
+test('a customer can cancel an open order, only once', async () => {
+    const { status, text } = await send('PUT', '/orders/cancel/1', customer, {});
+    assert.equal(status, 200);
+    assert.equal(JSON.parse(text).status, 'Cancelled');
+    assert.equal(tables.User_Orders[1].status, 'Open');
+    assert.deepEqual(await send('PUT', '/orders/cancel/1', customer, {}), NOT_OPEN);
+});
+
+test('a customer cannot cancel a processed order', async () => {
+    Object.assign(tables.User_Orders[0], { status: 'Processed', status_changer_eid: 3 });
+    assert.deepEqual(await send('PUT', '/orders/cancel/1', customer, {}), NOT_OPEN);
+    assert.deepEqual(tables.User_Orders[0], { uoid: 1, uid: 1, status: 'Processed', status_changer_eid: 3 });
+});
+
+test('a customer cannot cancel an order that is processed at the same moment', async () => {
+    afterSelect = () => Object.assign(tables.User_Orders[0], { status: 'Processed', status_changer_eid: 3 });
+    assert.deepEqual(await send('PUT', '/orders/cancel/1', customer, {}), NOT_OPEN);
+    assert.deepEqual(tables.User_Orders[0], { uoid: 1, uid: 1, status: 'Processed', status_changer_eid: 3 });
+});
+
+test('cancelling a missing order or the order of someone else is still refused', async () => {
+    assert.deepEqual(await send('PUT', '/orders/cancel/9', customer, {}),
+        { status: 400, text: 'Order does not exist.' });
+    assert.deepEqual(await send('PUT', '/orders/cancel/1', { uid: 2 }, {}),
+        { status: 401, text: 'Access denied. Not allowed to perform operation.' });
+    assert.equal(tables.User_Orders[0].status, 'Open');
+});
+
+test('an employee can still change the status of an order that is not open', async () => {
+    tables.User_Orders[0].status = 'Processed';
+    const { status, text } = await send('PUT', '/orders/status/1', employee, { status: 'Cancelled' });
+    assert.equal(status, 200);
+    assert.equal(JSON.parse(text).status, 'Cancelled');
+});

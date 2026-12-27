@@ -96,11 +96,6 @@ async function addPrices(cart){
         }
         query += ')';
 
-        //
-        console.log(query);
-        //
-
-
         // dictionaries for product and flavor prices
         let productPrices = {};
         let flavorPrices = {};
