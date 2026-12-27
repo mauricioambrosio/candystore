@@ -87,10 +87,12 @@ router.post('/', authUserToken, async (req, res) => {
         text: req.body.text
     });
 
-    await review.save(function (err, review) {
-        if (err) return res.status(500).send('Unable to insert.' + err);
-        return res.status(200).send(review);
-    });
+    try {
+        const savedReview = await review.save();
+        return res.status(200).send(savedReview);
+    } catch (err) {
+        return res.status(500).send('Unable to insert.' + err);
+    }
 });
 
 // post validator
