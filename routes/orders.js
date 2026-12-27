@@ -13,6 +13,9 @@ const {isOrderValid, addPrices} = require('../helpers/orderHelpers');
 const sqlconn = require('../helpers/sqlconn');
 const sortList = require("../helpers/sortList");
 
+// columns returned to clients after an order update: never the card columns (cc_number, cc_expdate)
+const ORDER_COLUMNS = 'uoid, uid, date_time, total_price, del_address, phone_number, paid, status, status_changer_eid';
+
 // get orders
 router.get('/', authEmployeeToken, (req, res) => {
 
@@ -121,7 +124,7 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
             sqlconn.query(query, function (err, rows, fields) {
                 if (err) return res.status(500).send('Unable to update.' + err);
                 // query to get updated order
-                query = 'SELECT * FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
+                query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
                     order = rows[0];
@@ -162,7 +165,7 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
             sqlconn.query(query, function (err, rows, fields) {
                 if (err) return res.status(500).send('Unable to update.' + err);
                 // query to get updated order
-                query = 'SELECT * FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
+                query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {

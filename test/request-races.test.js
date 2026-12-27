@@ -1,4 +1,4 @@
-// Overlapping requests must not share data (docs/findings-request-state.md, RS-1 and RS-2).
+// Overlapping requests must not share data.
 // Runs offline: the MySQL pool is replaced with a small in-memory fake.
 const path = require('path');
 
