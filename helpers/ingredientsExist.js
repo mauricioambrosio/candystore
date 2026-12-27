@@ -18,6 +18,7 @@ function ingredientsExist(ingredients) {
         query = query + ';';
 
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length === ingredients.length) resolve(true);
             else resolve(false);
         });

@@ -1,4 +1,4 @@
-// Database errors must be logged on the server and never sent to clients.
+// Every failed database call must be logged on the server and answered with a general message.
 // Runs offline: the MySQL pool is replaced with a small fake that fails on request.
 const path = require('path');
 
@@ -17,13 +17,17 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const mysql = require('mysql');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 
 const DETAIL = "Access denied for user 'SECRET-USER'@'SECRET-HOST'";
 const CARD = 'FAKE-CARD-NUMBER';
 
 let failure;  // { on, nth }: which database call fails, counting matches from 1
+let empty;    // the first SELECT matching this finds no rows
 let matches;
+let calls;
 let logged;
+calls = [];  // helpers/sqlconn.js connects once at startup
 
 // same shape as an error from the mysql package
 function dbError(sql) {
@@ -31,13 +35,16 @@ function dbError(sql) {
 }
 
 function answer(call, callback, rows) {
+    calls.push(call);
+    if (empty && empty.test(call)) { rows = []; empty = null; }
     const fails = failure && failure.on.test(call) && ++matches === (failure.nth || 1);
     setImmediate(() => fails ? callback(dbError(call)) : callback(null, rows));
 }
 
 // one row that fits every table used by the routes under test
 const ROW = {
-    pid: 0, fid: 1, iid: 1, uoid: 5, uolid: 1, uid: 1, name: 'Test', price: 1, active: 1, vendor: null, insertId: 1
+    pid: 0, fid: 1, iid: 1, uoid: 5, uolid: 1, uid: 1, name: 'Test', price: 1, active: 1, vendor: null, insertId: 1,
+    eid: 3, rid: 1, email: 'test@example.com', password: bcrypt.hashSync('correct', 4), firstname: 'A', lastname: 'B'
 };
 
 const connection = {
@@ -52,8 +59,7 @@ const connection = {
 mysql.createPool = () => ({
     escape: mysql.escape,
     query: connection.query,
-    // helpers/sqlconn.js calls this once at startup
-    getConnection: callback => setImmediate(() => callback(null, connection))
+    getConnection: callback => answer('CONNECT', callback, connection)
 });
 
 // keeps the test offline: the model connects when it is loaded
@@ -66,7 +72,7 @@ const handleErrors = require('../middlewares/handleErrors');
 
 const app = express();
 app.use(express.json());
-for (const name of ['products', 'flavors', 'ingredients', 'orders', 'stats', 'reviews'])
+for (const name of ['products', 'flavors', 'ingredients', 'orders', 'stats', 'reviews', 'users', 'employees', 'login'])
     app.use('/' + name, require('../routes/' + name));
 app.use(handleErrors);
 
@@ -89,13 +95,16 @@ after(() => {
 
 beforeEach(() => {
     failure = null;
+    empty = null;
     matches = 0;
+    calls = [];
     logged = '';
     console.log = console.error = (...args) => { logged += require('util').format(...args) + '\n'; };
 });
 
 const customer = { uid: 1 };
 const employee = { eid: 3, rid: 1 };
+const admin = { eid: 3, rid: 2 };
 
 async function send(method, url, user, body) {
     const headers = { 'content-type': 'application/json' };
@@ -130,7 +139,30 @@ const catalog = name => [
     ['POST', `/${name}/1`, employee, undefined, /^UPDATE/],
     ['DELETE', `/${name}/1`, employee, undefined, /^UPDATE/],
     ['POST', `/${name}`, employee, item, /^INSERT/],
-    ['PUT', `/${name}/1`, employee, item, /^UPDATE/]
+    ['PUT', `/${name}/1`, employee, item, /^UPDATE/],
+    ['GET', `/${name}/1`, null, undefined, /^SELECT/],
+    ['GET', `/${name}/ingredients/1`, null, undefined, /^SELECT/],
+    ['POST', `/${name}/ingredients/1`, employee, { list: [1] }, /^SELECT/, 1],
+    ['POST', `/${name}/ingredients/1`, employee, { list: [1] }, /^SELECT/, 2],
+    ['POST', `/${name}/ingredients/1`, employee, { list: [1] }, /^CONNECT/],
+    ['POST', `/${name}`, employee, item, /^SELECT/],
+    ...[1, 2].flatMap(n => [
+        ['POST', `/${name}/1`, employee, undefined, /^SELECT/, n],
+        ['DELETE', `/${name}/1`, employee, undefined, /^SELECT/, n],
+        ['PUT', `/${name}/1`, employee, item, /^SELECT/, n]
+    ])
+];
+const names = { firstname: 'A', lastname: 'B' };
+const signup = { ...names, email: 'new@example.com', password: 'correct' };
+const login = { email: 'test@example.com', password: 'correct' };
+const people = (name, own, create) => [
+    ...[1, 2].map(n => ['POST', `/${name}`, create, signup, /^SELECT/, n]),
+    ['POST', `/${name}`, create, signup, /^INSERT/],
+    ...[1, 2].map(n => ['PUT', `/${name}/me`, own, names, /^SELECT/, n]),
+    ['PUT', `/${name}/me`, own, names, /^UPDATE/],
+    ['GET', `/${name}/me`, own, undefined, /^SELECT/],
+    ['GET', `/${name}/1`, admin, undefined, /^SELECT/],
+    ['GET', `/${name}`, admin, undefined, /^SELECT/]
 ];
 
 for (const [method, url, user, body, on, nth] of [
@@ -154,12 +186,25 @@ for (const [method, url, user, body, on, nth] of [
     ['POST', '/orders', customer, order([1]), /^SELECT \* FROM User_Order_Lines/],
     ['POST', '/orders', customer, order([1]), /^INSERT INTO Customized_Flavors/],
     ['POST', '/orders', customer, order([1]), /^COMMIT/],
-    ['POST', '/orders', customer, order([]), /^COMMIT/]
+    ['POST', '/orders', customer, order([]), /^COMMIT/],
+    ...people('users', customer, null),
+    ...people('employees', employee, admin),
+    ['POST', '/login/c', null, login, /^SELECT/],
+    ['POST', '/login/e', null, login, /^SELECT/],
+    ['GET', '/ingredients/1', null, undefined, /^SELECT/],
+    ['POST', '/ingredients', employee, { name: 'Test' }, /^SELECT/],
+    ['PUT', '/ingredients/1', employee, { name: 'Test' }, /^SELECT/, 2],
+    ...[1, 2].map(n => ['PUT', '/orders/cancel/5', customer, {}, /^SELECT/, n]),
+    ...[1, 2].map(n => ['PUT', '/orders/status/5', employee, { status: 'Open' }, /^SELECT/, n]),
+    // order checks: products and flavors exist, then their prices
+    ...[1, 2, 3, 4].map(n => ['POST', '/orders', customer, order([1]), /^SELECT/, n]),
+    ['POST', '/orders', customer, order([1]), /^CONNECT/]
 ]) {
     const call = on.source.slice(1) + (nth ? ` ${nth}` : '') + (body && body.list && !body.list.length ? ', empty list' : '')
         + (body && body.cart && !body.cart[0].flavors.length ? ', no flavors' : '');
     test(`${method} ${url} hides a database error (${call})`, async () => {
         failure = { on, nth };
+        if (body === signup) empty = /WHERE email=/;  // the email is not taken yet
         assertHidden(await send(method, url, user, body));
     });
 }
@@ -179,3 +224,25 @@ test('a request with broken JSON still gets 400, without details', async () => {
     assert.equal(status, 400);
     assert.equal(text, 'Invalid request.');
 });
+
+test('a review list hides an error while loading the author', async t => {
+    t.mock.method(Review, 'find', () => ({ sort: async () => [{ _id: 'x', uid: 1, pid: 1, score: 5 }] }));
+    failure = { on: /^SELECT/ };
+    assertHidden(await send('GET', '/reviews'));
+});
+
+for (const name of ['products', 'flavors']) {
+    test(`ingredients of a missing item in ${name} are not changed`, async () => {
+        empty = new RegExp('FROM ' + name, 'i');
+        const { status, text } = await send('POST', `/${name}/ingredients/1`, employee, { list: [1] });
+        assert.equal(status, 400);
+        assert.match(text, /does not exist\.$/);
+        assert.deepEqual(calls.filter(call => !call.startsWith('SELECT')), []);
+    });
+
+    test(`ingredients in ${name} are not changed when the check fails`, async () => {
+        failure = { on: /^SELECT/ };
+        assertHidden(await send('POST', `/${name}/ingredients/1`, employee, { list: [1] }));
+        assert.deepEqual(calls.filter(call => !call.startsWith('SELECT')), []);
+    });
+}

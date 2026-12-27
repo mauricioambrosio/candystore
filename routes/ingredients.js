@@ -25,6 +25,7 @@ router.get('/:id', (req, res) => {
     query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get ingredient.', err);
         const ingredient = rows[0];
         if (!ingredient) return res.status(404).send('Ingredient with the given ID was not found.');
         res.status(200).send(ingredient);
@@ -59,6 +60,7 @@ router.post('/', authEmployeeToken, (req, res) => {
         query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
         // execute query
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
             const ingredient = rows[0];
             return res.status(200).send(ingredient);
         });
@@ -102,6 +104,7 @@ router.put('/:id', authEmployeeToken, (req, res) => {
             query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
             
             sqlconn.query(query, function (err, rows, fields) {
+                if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                 ingredient = rows[0];
                 return res.status(200).send(ingredient);
             });

@@ -20,14 +20,10 @@ async function isOrderValid(order) {
     });
 
     // check if products and flavors exist
-    try {
-        const productsAreValid = await productsExist(products);
-        const flavorsAreValid = await flavorsExist(flavors);
-        if (productsAreValid && flavorsAreValid) return true;
-        else return false;
-
-    } catch (err) {
-    }
+    const productsAreValid = await productsExist(products);
+    const flavorsAreValid = await flavorsExist(flavors);
+    if (productsAreValid && flavorsAreValid) return true;
+    else return false;
 }
 
 // check if products exist in the database
@@ -48,6 +44,7 @@ function productsExist(products) {
         query = query + ';';
 
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length < products.length) return resolve(false);
             rows.forEach(row => {
                 if (!row.active) return resolve(false);
@@ -75,6 +72,7 @@ function flavorsExist(flavors) {
         query = query + ';';
 
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length < flavors.length) return resolve(false);
             rows.forEach(row => {
                 if (!row.active) return resolve(false);
@@ -107,7 +105,7 @@ async function addPrices(cart){
 
         // execute query
         sqlconn.query(query, async (err, rows, fields) => {
-            if(err) return resolve(false);   
+            if (err) return reject(err);
 
             // add product prices to productPrices dictionary
             rows.forEach(row => {
@@ -137,7 +135,7 @@ async function addPrices(cart){
             
             // execute query
             sqlconn.query(query, (err, rows, fields) => {
-                if(err) return resolve(false);       
+                if (err) return reject(err);
 
                 // add flavor prices to flavorPrices dictionary
                 rows.forEach(row => {

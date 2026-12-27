@@ -15,6 +15,7 @@ async function userEmailExists(email) {
     promiseRes = await new Promise((resolve, reject) => {
         query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(email);
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length !== 0) resolve(true);
             else resolve(false);
         });
@@ -28,6 +29,7 @@ async function employeeEmailExists(email) {
     promiseRes = await new Promise((resolve, reject) => {
         query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(email);
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length !== 0) resolve(true);
             else resolve(false);
         });

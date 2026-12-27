@@ -51,6 +51,7 @@ function appendUser(review) {
         const fullReview = _.pick(review, ['_id', 'uid', 'pid', 'score', 'text', 'createdAt']);
         query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             var user = rows[0];
             fullReview['firstname'] = user.firstname;
             fullReview['lastname'] = user.lastname;

@@ -110,6 +110,7 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
     let order;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         order = rows[0];
         if (!order) return res.status(400).send('Order does not exist.');
         else  {
@@ -128,6 +129,7 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
                 query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     order = rows[0];
                     // send order
                     return res.status(200).send(order);
@@ -153,6 +155,7 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
     let order;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         order = rows[0];
         if (!order) return res.status(400).send('Order does not exist.');
         else  {
@@ -170,6 +173,7 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     order = rows[0];
                     return res.status(200).send(order);
                 });
@@ -199,8 +203,6 @@ router.post('/', authUserToken, async (req, res) => {
     let query;
     // add prices to order lines in cart
     cart = await addPrices(cart);
-    // if unable to add prices
-    if (cart === false) return res.status(500).send('Internal server error.');
 
 
     let totalPrice = 0;
@@ -239,6 +241,7 @@ router.post('/', authUserToken, async (req, res) => {
 
     // get a connection from connection pool
     sqlconn.getConnection((err, connection)=>{
+        if (err) return sendError(res, 'Unable to complete order.', err);
         // start transaction
         connection.beginTransaction((err)=>{
             if(err){

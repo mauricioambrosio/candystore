@@ -26,6 +26,7 @@ router.get('/:id', (req, res) => {
     query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get product.', err);
         const product = rows[0];
         if (!product) return res.status(404).send('Product with the given ID was not found.');
         res.status(200).send(product);
@@ -41,6 +42,7 @@ router.get('/ingredients/:id', (req, res) => {
     Ingredients_Products.iid = Ingredients.iid WHERE Products.pid=' + sqlconn.escape(pid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get ingredients.', err);
         const ingredietsInProduct = rows;
         if (!ingredietsInProduct) return res.status(404).send('Ingredients in product with the given ID were not found.');
         res.status(200).send(ingredietsInProduct);
@@ -59,13 +61,15 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 
     // query to check if product exist
     let query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
-    let product;
 
-    // execute query
-    sqlconn.query(query, (err, rows, fields)=> {
-        product = rows[0];
-        if (!product) return res.status(400).send('Product does not exist.');
+    // stop here if the product does not exist, before anything is changed
+    const productExists = await new Promise((resolve, reject) => {
+        sqlconn.query(query, (err, rows, fields) => {
+            if (err) return reject(err);
+            resolve(rows.length > 0);
+        });
     });
+    if (!productExists) return res.status(400).send('Product does not exist.');
 
     // check if ingredients exist
     const ingredientsAreValid = await ingredientsExist(ingredients);
@@ -73,6 +77,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 
     // get a connection from connection pool
     sqlconn.getConnection((err, connection)=>{
+        if (err) return sendError(res, 'Database error.', err);
         // start transaction
         connection.beginTransaction((err)=>{
             if(err){
@@ -147,6 +152,7 @@ router.post('/:id', authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
+        if (err) return sendError(res, 'Unable to update.', err);
         product = rows[0];
         if (!product) return res.status(400).send('Product does not exist.');
         
@@ -163,6 +169,7 @@ router.post('/:id', authEmployeeToken, (req, res) => {
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     product = rows[0];
                     return res.status(200).send(product);
                 });
@@ -179,6 +186,7 @@ router.delete('/:id', authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
+        if (err) return sendError(res, 'Unable to update.', err);
         product = rows[0];
         if (!product) return res.status(400).send('Product does not exist.');
         
@@ -196,6 +204,7 @@ router.delete('/:id', authEmployeeToken, (req, res) => {
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     product = rows[0];
                     return res.status(200).send(product);
                 });
@@ -233,6 +242,7 @@ router.post('/', authEmployeeToken, (req, res) => {
         query = 'SELECT * FROM Products WHERE pid = ' + sqlconn.escape(pid);
         // execute query
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
             const product = rows[0];
             return res.status(200).send(product);
         });
@@ -254,6 +264,7 @@ router.put('/:id', authEmployeeToken, (req, res) => {
     let product;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         product = rows[0];
         if (!product) return res.status(400).send('Product does not exist.');
         
@@ -274,6 +285,7 @@ router.put('/:id', authEmployeeToken, (req, res) => {
                 query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
                 
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     product = rows[0];
                     return res.status(200).send(product);
                 });

@@ -12,6 +12,7 @@ const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 const genToken = require('../helpers/genToken');
 const emailExists = require('../helpers/emailExists');
 
@@ -41,12 +42,13 @@ router.post('/', async (req, res) => {
 
         // execute query
         sqlconn.query(query, function (err, rows, fields) {
-            if (err) return res.status(500).send('Internal server error.');
+            if (err) return sendError(res, 'Unable to insert.', err);
             else {
                 // query to return inserted user
                 query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(newUser.email);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     const user = rows[0];
                     // generate json web token
                     const token = genToken(user, constants.USER);
@@ -77,6 +79,7 @@ router.put('/me', authUserToken, (req, res) => {
     var user;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         user = rows[0];
         if (!user) return res.status(400).send('User has been removed.');
         
@@ -101,10 +104,12 @@ router.put('/me', authUserToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated user
                 query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(uid);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     // send updated user
                     const user = rows[0];
                     return res.status(200).send(user);
@@ -120,6 +125,7 @@ router.get('/me', authUserToken, (req, res) => {
     const query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.user.uid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get user.', err);
         const user = rows[0];
         return res.status(200).send(user);
     });
@@ -131,6 +137,7 @@ router.get('/:uid', authAdminToken, (req, res) => {
     const query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.params.uid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get user.', err);
         const user = rows[0];
         return res.status(200).send(user);
     });
@@ -141,6 +148,7 @@ router.get('/', authEmployeeToken, (req, res) => {
     const query = 'SELECT *, NULL as password FROM Users';
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get users.', err);
         const users = rows;
         return res.status(200).send(users);
     });
