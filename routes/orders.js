@@ -11,6 +11,7 @@ const authAdminToken = require('../middlewares/authAdminToken');
 const {isOrderValid, addPrices} = require('../helpers/orderHelpers');
 
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 const sortList = require("../helpers/sortList");
 
 // columns returned to clients after an order update: never the card columns (cc_number, cc_expdate)
@@ -34,7 +35,7 @@ router.get('/', authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
         userOrders = formatUserOrders(rows);
         // sort orders based on user order id 
@@ -62,7 +63,7 @@ router.get('/me', authUserToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
         userOrders = formatUserOrders(rows);    
         // sort orders based on user order id
@@ -89,7 +90,7 @@ router.get('/:id', authEmployeeToken, (req, res) => {
     
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format order
         userOrders = formatUserOrders(rows);
         // send order
@@ -122,7 +123,7 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated order
                 query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 // execute query
@@ -163,7 +164,7 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated order
                 query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 
@@ -244,8 +245,7 @@ router.post('/', authUserToken, async (req, res) => {
                 connection.rollback(()=>{
                     connection.release();
                 });
-                console.log(err);
-                return res.status(500).send('Unable to complete order. ' + err);
+                return sendError(res, 'Unable to complete order.', err);
             }
             else{
                 // execute order
@@ -254,8 +254,7 @@ router.post('/', authUserToken, async (req, res) => {
                         connection.rollback(() => {
                             connection.release();
                         });
-                        console.log(err);
-                        return res.status(500).send('Unable to complete order. ' + err);
+                        return sendError(res, 'Unable to complete order.', err);
                     }
                     else {
 
@@ -277,8 +276,7 @@ router.post('/', authUserToken, async (req, res) => {
                                 connection.rollback(() => {
                                     connection.release();
                                 });
-                                console.log(err);
-                                return res.status(500).send('Database error. ' + err);
+                                return sendError(res, 'Database error.', err);
                             } 
                             else {
                                 // query to get inserted order lines of customized product
@@ -293,8 +291,7 @@ router.post('/', authUserToken, async (req, res) => {
                                         connection.rollback(() => {
                                             connection.release();
                                         });
-                                        console.log(err);
-                                        return res.status(500).send('Database error. ' + err);
+                                        return sendError(res, 'Database error.', err);
                                     }
                                     else{
                                         // query to insert flavors
@@ -317,7 +314,7 @@ router.post('/', authUserToken, async (req, res) => {
 
                                             connection.commit((err) => {
                                                 if (err) {
-                                                    return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                                    return connection.rollback(() => sendError(res, 'Database error.', err));
                                                 }
                                                 connection.release();
                                                 return res.status(200).send('Order completed.');
@@ -330,15 +327,13 @@ router.post('/', authUserToken, async (req, res) => {
                                                     connection.rollback(() => {
                                                         connection.release();
                                                     });
-                                                    console.log(err);
-                                                    return res.status(500).send('Database error. ' + err);
+                                                    return sendError(res, 'Database error.', err);
                                                 } 
                                                 // commit transaction
                                                 else{
                                                     connection.commit((err) => {
                                                         if (err) {
-                                                            console.log(err);
-                                                            return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                                            return connection.rollback(() => sendError(res, 'Database error.', err));
                                                         }
                                                         connection.release();
                                                         return res.status(200).send('Order completed.');

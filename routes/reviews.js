@@ -4,6 +4,7 @@ const Joi = require('joi');
 const Review = require('../models/review');
 const authUserToken = require('../middlewares/authUserToken');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 
 const _ = require('lodash');
 
@@ -91,7 +92,7 @@ router.post('/', authUserToken, async (req, res) => {
         const savedReview = await review.save();
         return res.status(200).send(savedReview);
     } catch (err) {
-        return res.status(500).send('Unable to insert.' + err);
+        return sendError(res, 'Unable to insert.', err);
     }
 });
 

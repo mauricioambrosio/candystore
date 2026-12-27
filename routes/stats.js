@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authAdminToken = require('../middlewares/authAdminToken');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 
 const authEmployeeToken = require('../middlewares/authEmployeeToken');
 
@@ -16,7 +17,7 @@ router.get('/', authEmployeeToken, (req, res) => {
             WHERE status != 'Cancelled'; ";
 
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get stats.' + err);
+        if (err) return sendError(res, 'Unable to get stats.', err);
         // add to stats
         stats = rows[0];
         
@@ -27,7 +28,7 @@ router.get('/', authEmployeeToken, (req, res) => {
                 WHERE status != 'Cancelled' GROUP BY Products.pid; ";
 
         sqlconn.query(query, (err, rows, fields) => {
-            if (err) return res.status(404).send('Unable to get stats.' + err);
+            if (err) return sendError(res, 'Unable to get stats.', err);
             // add to stats
             stats.products = rows;
 
@@ -39,7 +40,7 @@ router.get('/', authEmployeeToken, (req, res) => {
                     WHERE status != 'Cancelled' GROUP BY Flavors.fid; ";
 
             sqlconn.query(query, (err, rows, fields) => {
-                if (err) return res.status(404).send('Unable to get stats.' + err);
+                if (err) return sendError(res, 'Unable to get stats.', err);
                 // add to stats
                 stats.flavors = rows;
 
@@ -50,7 +51,7 @@ router.get('/', authEmployeeToken, (req, res) => {
                         GROUP BY DATE_FORMAT(date_time, '%Y-%m-%d')";
 
                 sqlconn.query(query, (err, rows, fields) => {
-                    if (err) return res.status(404).send('Unable to get stats.' + err);
+                    if (err) return sendError(res, 'Unable to get stats.', err);
                     // add to stats
                     stats.orders_month = rows;
 
@@ -61,7 +62,7 @@ router.get('/', authEmployeeToken, (req, res) => {
                             GROUP BY DATE_FORMAT(date_time, '%Y-%m')";
 
                     sqlconn.query(query, (err, rows, fields) => {
-                        if (err) return res.status(404).send('Unable to get stats.' + err);
+                        if (err) return sendError(res, 'Unable to get stats.', err);
                         stats.orders_year = rows;
 
                         return res.status(200).send(stats);
@@ -82,7 +83,7 @@ router.get('/products', authEmployeeToken, (req, res) => {
             ON Products.pid = User_Order_Lines.pid GROUP BY Products.pid; ';
 
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get stats.' + err);
+        if (err) return sendError(res, 'Unable to get stats.', err);
         return res.status(200).send(rows);
     });
 });
@@ -96,7 +97,7 @@ router.get('/flavors', authEmployeeToken, (req, res) => {
             ON Flavors.fid = Customized_Flavors.fid GROUP BY Flavors.fid; ';
 
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get stats.' + err);
+        if (err) return sendError(res, 'Unable to get stats.', err);
         return res.status(200).send(rows);
     });
 });

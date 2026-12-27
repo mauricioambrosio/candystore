@@ -14,6 +14,7 @@ const products = require("./routes/products");
 const flavors = require("./routes/flavors");
 const login = require("./routes/login.js");
 const home = require("./routes/home");
+const handleErrors = require("./middlewares/handleErrors");
 
 const express = require("express");
 const cors = require("cors");
@@ -67,6 +68,9 @@ if (app.get("env") === "development") {
   app.use(morgan("tiny"));
   debug("Morgan enabled...");
 }
+
+// must stay after the routes
+app.use(handleErrors);
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Listening on port ${port}...`));

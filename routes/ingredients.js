@@ -4,6 +4,7 @@ const Joi = require('joi');
 
 const authEmployeeToken = require('../middlewares/authEmployeeToken');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 const _ = require('lodash');
 
 // get all ingredients
@@ -12,7 +13,7 @@ router.get('/', (req, res) => {
     query = 'SELECT * FROM Ingredients';
 
     sqlconn.query(query, function (err, rows, fields) {
-        if (err) return res.status(404).send('Unable to get ingredients. ' + err);
+        if (err) return sendError(res, 'Unable to get ingredients.', err);
         return res.status(200).send(rows);
     });
 });
@@ -50,7 +51,7 @@ router.post('/', authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
-        if (err) return res.status(500).send('Unable to insert.' + err);
+        if (err) return sendError(res, 'Unable to insert.', err);
         
         const iid = rows[0].insertId;
 
@@ -80,7 +81,7 @@ router.put('/:id', authEmployeeToken, (req, res) => {
     let ingredient;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
-        if (err) return res.status(500).send('Unable to update.' + err);
+        if (err) return sendError(res, 'Unable to update.', err);
 
         ingredient = rows[0];
         if (!ingredient) return res.status(400).send('Ingredient does not exist.');
@@ -95,7 +96,7 @@ router.put('/:id', authEmployeeToken, (req, res) => {
                 ' WHERE iid=' + sqlconn.escape(iid);
 
         sqlconn.query(query, function (err, rows, fields) {
-            if (err) return res.status(500).send('Unable to update.' + err);
+            if (err) return sendError(res, 'Unable to update.', err);
 
             // query to get updated ingredient
             query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
