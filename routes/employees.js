@@ -1,3 +1,5 @@
+'use strict';
+
 // employees endpoint
 const moment = require('moment');
 const authEmployeeToken = require('../middlewares/authEmployeeToken');

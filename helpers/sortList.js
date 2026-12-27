@@ -1,3 +1,5 @@
+'use strict';
+
 // sort list based based on elements or based on a field
 function sortList(list, reverse = false, field = undefined) {
   // return if list is undefined

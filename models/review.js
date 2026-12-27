@@ -1,3 +1,5 @@
+'use strict';
+
 const mongoconn = require('../helpers/mongoconn');
 
 // mongodb (mongoose) model for review

@@ -1,3 +1,5 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
@@ -13,7 +15,7 @@ router.get('/', async (req, res) => {
 
     let reviews = await Review.find().sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
     res.status(200).send(reviews);
@@ -41,7 +43,7 @@ router.get('/pid/:id', async (req, res) => {
 
     let reviews = await Review.find({ pid: pid }).sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
     res.status(200).send(reviews);
@@ -51,7 +53,7 @@ router.get('/pid/:id', async (req, res) => {
 function appendUser(review) {
     return new Promise((resolve, reject) => {
         const fullReview = _.pick(review, ['_id', 'uid', 'pid', 'score', 'text', 'createdAt']);
-        query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
+        const query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
         sqlconn.query(query, function (err, rows, fields) {
             if (err) return reject(err);
             // reviews stay in MongoDB when their author is removed from MySQL
@@ -70,7 +72,7 @@ router.get('/uid/:id', async (req, res) => {
 
     let reviews = await Review.find({ uid: uid }).sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
 

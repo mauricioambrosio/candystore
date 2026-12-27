@@ -1,3 +1,5 @@
+'use strict';
+
 const moment = require('moment');
 const express = require('express');
 const router = express.Router();
@@ -21,7 +23,7 @@ const ORDER_COLUMNS = 'uoid, uid, date_time, total_price, del_address, phone_num
 router.get('/', authEmployeeToken, (req, res) => {
 
     // query to get orders with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -37,7 +39,7 @@ router.get('/', authEmployeeToken, (req, res) => {
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
-        userOrders = formatUserOrders(rows);
+        const userOrders = formatUserOrders(rows);
         // sort orders based on user order id 
         const sortedUserOrders = sortList(Object.values(userOrders), true, "uoid");
         // send orders
@@ -49,7 +51,7 @@ router.get('/', authEmployeeToken, (req, res) => {
 router.get('/me', authUserToken, (req, res) => {
 
     // query to get orders with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -65,7 +67,7 @@ router.get('/me', authUserToken, (req, res) => {
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
-        userOrders = formatUserOrders(rows);    
+        const userOrders = formatUserOrders(rows);    
         // sort orders based on user order id
         const sortedUserOrders = sortList(Object.values(userOrders), true, "uoid");
         // send orders
@@ -77,7 +79,7 @@ router.get('/me', authUserToken, (req, res) => {
 router.get('/:id', authEmployeeToken, (req, res) => {
 
     // query to get order with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -92,7 +94,7 @@ router.get('/:id', authEmployeeToken, (req, res) => {
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to get orders.', err);
         // format order
-        userOrders = formatUserOrders(rows);
+        const userOrders = formatUserOrders(rows);
         // send order
         return res.status(200).send(userOrders[req.params.id]);
     });
@@ -105,7 +107,7 @@ router.put('/cancel/:id', authUserToken, (req, res) => {
     const uoid = req.params.id;
     
     // query to check if order exists
-    query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
+    let query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
 
     let order;
     // execute query
@@ -147,10 +149,10 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
     if (error) return res.status(400).send(error.details[0].message);
 
     const uoid = req.params.id;
-    updatedOrder = _.pick(req.body, ['status']);
+    const updatedOrder = _.pick(req.body, ['status']);
 
     // query to check if order exists
-    query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
+    let query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
 
     let order;
     // execute query
@@ -265,7 +267,7 @@ router.post('/', authUserToken, async (req, res) => {
                         
                         // query to insert order lines
                         query = 'INSERT INTO User_Order_Lines (uoid, pid, amount, price) VALUES ';
-                        for (i = 0; i < cart.length; i++) {
+                        for (let i = 0; i < cart.length; i++) {
                             query += '(' + connection.escape(uoid) + ',' + connection.escape(cart[i].pid) + ',' + 
                                     connection.escape(cart[i].amount) + ',' + connection.escape(cart[i].price) + ')';
 
@@ -301,8 +303,8 @@ router.post('/', authUserToken, async (req, res) => {
                                         query = 'INSERT INTO Customized_Flavors (uolid, fid) VALUES';            
                                         const insertedFlavors = [];
                                         // add flavors to query
-                                        for (i = 0; i < userOrderLines.length; i++) {
-                                            for (j = 0; j < customProducts[i].flavors.length; j++ ){
+                                        for (let i = 0; i < userOrderLines.length; i++) {
+                                            for (let j = 0; j < customProducts[i].flavors.length; j++ ){
                                                 const flavor = customProducts[i].flavors[j];
 
                                                 query += '(' + connection.escape(userOrderLines[i].uolid) + ',' + connection.escape(flavor) + ')';

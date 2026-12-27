@@ -1,3 +1,5 @@
+'use strict';
+
 const moment = require('moment');
 const authUserToken = require('../middlewares/authUserToken');
 const authAdminToken = require('../middlewares/authAdminToken');

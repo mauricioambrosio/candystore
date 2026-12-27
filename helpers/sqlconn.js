@@ -1,8 +1,10 @@
+'use strict';
+
 const mysql = require('mysql');
 const config = require('config');
 
 // mysql config params for connection pool
-mysqlConfig = {
+const mysqlConfig = {
     host: config.get("mysqlHost"),    
     user: config.get('mysqlUser'),
     password: config.get('mysqlPassword'),
