@@ -23,7 +23,7 @@ router.post('/', authAdminToken, async (req, res) => {
     const { error } = validatePost(req.body);
     if (error) return res.status(400).send(error.details[0].message);
 
-    newEmployee = _.pick(req.body, ['email', 'password', 'firstname', 'lastname']);
+    const newEmployee = _.pick(req.body, ['email', 'password', 'firstname', 'lastname']);
 
     if (await employeeEmailExists(newEmployee.email))
         return res.status(400).send('Email already being used.');
@@ -35,7 +35,7 @@ router.post('/', authAdminToken, async (req, res) => {
         const created_at = moment().format('YYYY-MM-DD').toString();
 
         // query to insert employee
-        query = 'INSERT INTO Employees (email,password,firstname,lastname,created_at) \
+        let query = 'INSERT INTO Employees (email,password,firstname,lastname,created_at) \
                 VALUES ('+ sqlconn.escape(newEmployee.email) + ','
                 + sqlconn.escape(newEmployee.password) + ','
                 + sqlconn.escape(newEmployee.firstname) + ','
@@ -50,7 +50,7 @@ router.post('/', authAdminToken, async (req, res) => {
                 query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(newEmployee.email);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
-                    employee = rows[0];
+                    const employee = rows[0];
                     // generate json web token
                     const token = genToken(employee, constants.EMPLOYEE);
                     // send employee id and email with the json web tokeb as header
@@ -71,11 +71,11 @@ router.put('/me', authEmployeeToken, (req, res) => {
     const { error } = validatePut(req.body); 
     if (error) return res.status(400).send(error.details[0].message);
 
-    eid = req.employee.eid;
-    updatedEmployee = _.pick(req.body, ['firstname', 'lastname', 'ssn', 'gender', 'birthdate', 'phone_number', 'address']);
+    const eid = req.employee.eid;
+    const updatedEmployee = _.pick(req.body, ['firstname', 'lastname', 'ssn', 'gender', 'birthdate', 'phone_number', 'address']);
 
     // query to check if the employee exists
-    query = 'SELECT * FROM Employees WHERE eid =' + sqlconn.escape(eid);
+    let query = 'SELECT * FROM Employees WHERE eid =' + sqlconn.escape(eid);
 
     let employee;
     // execute query
@@ -121,30 +121,30 @@ router.put('/me', authEmployeeToken, (req, res) => {
 
 // get current authenticated employee 
 router.get('/me', authEmployeeToken, (req, res) => {
-    query = 'SELECT *, NULL as password FROM Employees WHERE eid=' + sqlconn.escape(req.employee.eid);
+    const query = 'SELECT *, NULL as password FROM Employees WHERE eid=' + sqlconn.escape(req.employee.eid);
 
     sqlconn.query(query, function (err, rows, fields) {
-        employee = rows[0];
+        const employee = rows[0];
         return res.status(200).send(employee);
     });
 });
 
 // get employee based on id
 router.get('/:eid', authAdminToken, (req, res) => {
-    query = 'SELECT *, NULL as password FROM Employees WHERE eid=' + sqlconn.escape(req.params.eid);
+    const query = 'SELECT *, NULL as password FROM Employees WHERE eid=' + sqlconn.escape(req.params.eid);
 
     sqlconn.query(query, function (err, rows, fields) {
-        employee = rows[0];
+        const employee = rows[0];
         return res.status(200).send(employee);
     });
 });
 
 // get all employees
 router.get('/', authAdminToken, (req, res) => {
-    query = 'SELECT *, NULL as password, NULL as ssn FROM Employees';
+    const query = 'SELECT *, NULL as password, NULL as ssn FROM Employees';
 
     sqlconn.query(query, function (err, rows, fields) {
-        employees = rows;
+        const employees = rows;
         return res.status(200).send(employees);
     });
 });

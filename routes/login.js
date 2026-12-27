@@ -12,11 +12,11 @@ router.post('/c', async (req, res) => {
     const { error } = validatePost(req.body);    
     if (error) return res.status(400).send('Invalid email or password.');
 
-    loginReq = _.pick(req.body, ['email', 'password']);
+    const loginReq = _.pick(req.body, ['email', 'password']);
 
     let user;
     // query to check if email exists
-    query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(loginReq.email);
+    const query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(loginReq.email);
     // execute query
     sqlconn.query(query, async (err, rows, fields) => {
         // if email does not exist
@@ -40,11 +40,11 @@ router.post('/e', async (req, res) => {
     const { error } = validatePost(req.body);
     if (error) return res.status(400).send('Invalid email or password.');
 
-    loginReq = _.pick(req.body, ['email', 'password']);
+    const loginReq = _.pick(req.body, ['email', 'password']);
 
     let employee;
     // query to check if email exists
-    query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(loginReq.email);
+    const query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(loginReq.email);
     // execute query
     sqlconn.query(query, async (err, rows, fields) => {
         // if email does not exist
