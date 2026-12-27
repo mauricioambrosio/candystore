@@ -2,7 +2,7 @@
   "name": "igum",
   "version": "1.0.0",
   "description": "",
-  "main": "app.js",
+  "main": "index.js",
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "config": "^3.0.1",
