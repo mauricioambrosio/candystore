@@ -1,9 +1,12 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
 const Review = require('../models/review');
 const authUserToken = require('../middlewares/authUserToken');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 
 const _ = require('lodash');
 
@@ -12,7 +15,7 @@ router.get('/', async (req, res) => {
 
     let reviews = await Review.find().sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
     res.status(200).send(reviews);
@@ -24,6 +27,8 @@ router.get('/:id', async (req, res) => {
     const rid = req.params.id;
 
     const reviews = await Review.find({ _id: rid });
+
+    if (!reviews[0]) return res.status(404).send('Review with the given ID was not found.');
 
     const review = await appendUser(reviews[0]);
 
@@ -38,7 +43,7 @@ router.get('/pid/:id', async (req, res) => {
 
     let reviews = await Review.find({ pid: pid }).sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
     res.status(200).send(reviews);
@@ -48,9 +53,11 @@ router.get('/pid/:id', async (req, res) => {
 function appendUser(review) {
     return new Promise((resolve, reject) => {
         const fullReview = _.pick(review, ['_id', 'uid', 'pid', 'score', 'text', 'createdAt']);
-        query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
+        const query = 'SELECT firstname, lastname FROM Users WHERE uid=' + sqlconn.escape(fullReview.uid);
         sqlconn.query(query, function (err, rows, fields) {
-            var user = rows[0];
+            if (err) return reject(err);
+            // reviews stay in MongoDB when their author is removed from MySQL
+            const user = rows[0] || { firstname: 'Deleted', lastname: 'user' };
             fullReview['firstname'] = user.firstname;
             fullReview['lastname'] = user.lastname;
             resolve(fullReview);
@@ -65,7 +72,7 @@ router.get('/uid/:id', async (req, res) => {
 
     let reviews = await Review.find({ uid: uid }).sort({ createdAt: -1 });
 
-    for (i in reviews) {
+    for (const i in reviews) {
         reviews[i] = await appendUser(reviews[i]);
     }
 
@@ -87,10 +94,12 @@ router.post('/', authUserToken, async (req, res) => {
         text: req.body.text
     });
 
-    await review.save(function (err, review) {
-        if (err) return res.status(500).send('Unable to insert.' + err);
-        return res.status(200).send(review);
-    });
+    try {
+        const savedReview = await review.save();
+        return res.status(200).send(savedReview);
+    } catch (err) {
+        return sendError(res, 'Unable to insert.', err);
+    }
 });
 
 // post validator

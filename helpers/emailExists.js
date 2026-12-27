@@ -1,3 +1,5 @@
+'use strict';
+
 // check if email already exists in users or employees table
 const sqlconn = require('../helpers/sqlconn');
 
@@ -12,9 +14,10 @@ async function emailExists(email) {
 
 // check if email already exists in users table
 async function userEmailExists(email) {
-    promiseRes = await new Promise((resolve, reject) => {
-        query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(email);
+    const promiseRes = await new Promise((resolve, reject) => {
+        const query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(email);
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length !== 0) resolve(true);
             else resolve(false);
         });
@@ -25,9 +28,10 @@ async function userEmailExists(email) {
 
 // check if email already exists in employees table
 async function employeeEmailExists(email) {
-    promiseRes = await new Promise((resolve, reject) => {
-        query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(email);
+    const promiseRes = await new Promise((resolve, reject) => {
+        const query = 'SELECT * FROM Employees WHERE email=' + sqlconn.escape(email);
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length !== 0) resolve(true);
             else resolve(false);
         });

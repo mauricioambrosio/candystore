@@ -1,3 +1,5 @@
+'use strict';
+
 const moment = require('moment');
 const authUserToken = require('../middlewares/authUserToken');
 const authAdminToken = require('../middlewares/authAdminToken');
@@ -12,6 +14,7 @@ const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 const genToken = require('../helpers/genToken');
 const emailExists = require('../helpers/emailExists');
 
@@ -20,7 +23,7 @@ router.post('/', async (req, res) => {
     const { error } = validatePost(req.body);
     if (error) return res.status(400).send(error.details[0].message);
 
-    newUser = _.pick(req.body, ['email', 'password', 'firstname', 'lastname']);
+    const newUser = _.pick(req.body, ['email', 'password', 'firstname', 'lastname']);
 
     if (await userEmailExists(newUser.email))
         return res.status(400).send('Email already being used.');
@@ -32,7 +35,7 @@ router.post('/', async (req, res) => {
         const created_at = moment().format('YYYY-MM-DD').toString();
 
         // query to insert user
-        query = 'INSERT INTO Users (email,password,firstname,lastname,created_at) \
+        let query = 'INSERT INTO Users (email,password,firstname,lastname,created_at) \
             VALUES ('+ sqlconn.escape(newUser.email) + ','
             + sqlconn.escape(newUser.password) + ','
             + sqlconn.escape(newUser.firstname) + ','
@@ -41,13 +44,14 @@ router.post('/', async (req, res) => {
 
         // execute query
         sqlconn.query(query, function (err, rows, fields) {
-            if (err) return res.status(500).send('Internal server error.');
+            if (err) return sendError(res, 'Unable to insert.', err);
             else {
                 // query to return inserted user
                 query = 'SELECT * FROM Users WHERE email=' + sqlconn.escape(newUser.email);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
-                    user = rows[0];
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
+                    const user = rows[0];
                     // generate json web token
                     const token = genToken(user, constants.USER);
                     // send user id and email with the json web tokeb as header
@@ -68,15 +72,16 @@ router.put('/me', authUserToken, (req, res) => {
     const { error } = validatePut(req.body);
     if (error) return res.status(400).send(error.details[0].message);
 
-    uid = req.user.uid;
-    updatedUser = _.pick(req.body, ['firstname', 'lastname', 'gender', 'birthdate', 'phone_number', 'address']);
+    const uid = req.user.uid;
+    const updatedUser = _.pick(req.body, ['firstname', 'lastname', 'gender', 'birthdate', 'phone_number', 'address']);
 
     // query to check if the user exists
-    query = 'SELECT * FROM Users WHERE uid=' + sqlconn.escape(uid);
+    let query = 'SELECT * FROM Users WHERE uid=' + sqlconn.escape(uid);
 
     var user;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         user = rows[0];
         if (!user) return res.status(400).send('User has been removed.');
         
@@ -101,10 +106,12 @@ router.put('/me', authUserToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated user
                 query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(uid);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     // send updated user
                     const user = rows[0];
                     return res.status(200).send(user);
@@ -117,10 +124,11 @@ router.put('/me', authUserToken, (req, res) => {
 // get current authenticated user
 router.get('/me', authUserToken, (req, res) => {
 
-    query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.user.uid);
+    const query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.user.uid);
 
     sqlconn.query(query, function (err, rows, fields) {
-        user = rows[0];
+        if (err) return sendError(res, 'Unable to get user.', err);
+        const user = rows[0];
         return res.status(200).send(user);
     });
 });
@@ -128,20 +136,22 @@ router.get('/me', authUserToken, (req, res) => {
 // get user based on id
 router.get('/:uid', authAdminToken, (req, res) => {
 
-    query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.params.uid);
+    const query = 'SELECT *, NULL as password FROM Users WHERE uid=' + sqlconn.escape(req.params.uid);
 
     sqlconn.query(query, function (err, rows, fields) {
-        user = rows[0];
+        if (err) return sendError(res, 'Unable to get user.', err);
+        const user = rows[0];
         return res.status(200).send(user);
     });
 });
 
 // get all users
 router.get('/', authEmployeeToken, (req, res) => {
-    query = 'SELECT *, NULL as password FROM Users';
+    const query = 'SELECT *, NULL as password FROM Users';
 
     sqlconn.query(query, function (err, rows, fields) {
-        users = rows;
+        if (err) return sendError(res, 'Unable to get users.', err);
+        const users = rows;
         return res.status(200).send(users);
     });
 });

@@ -1,3 +1,5 @@
+'use strict';
+
 const sqlconn = require('./sqlconn');
 const constants = require('./constants');
 
@@ -20,14 +22,10 @@ async function isOrderValid(order) {
     });
 
     // check if products and flavors exist
-    try {
-        const productsAreValid = await productsExist(products);
-        const flavorsAreValid = await flavorsExist(flavors);
-        if (productsAreValid && flavorsAreValid) return true;
-        else return false;
-
-    } catch (err) {
-    }
+    const productsAreValid = await productsExist(products);
+    const flavorsAreValid = await flavorsExist(flavors);
+    if (productsAreValid && flavorsAreValid) return true;
+    else return false;
 }
 
 // check if products exist in the database
@@ -36,9 +34,9 @@ function productsExist(products) {
 
         if (products.length == 0) return resolve(true);
 
-        query = 'SELECT * FROM Products WHERE';
+        let query = 'SELECT * FROM Products WHERE';
 
-        for (i = 0; i < products.length; i++) {
+        for (let i = 0; i < products.length; i++) {
             if (i == 0) {
                 query = query + ' pid=' + sqlconn.escape(products[i]);
             } else {
@@ -48,6 +46,7 @@ function productsExist(products) {
         query = query + ';';
 
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length < products.length) return resolve(false);
             rows.forEach(row => {
                 if (!row.active) return resolve(false);
@@ -63,9 +62,9 @@ function flavorsExist(flavors) {
 
         if (flavors.length == 0) return resolve(true);
 
-        query = 'SELECT * FROM Flavors WHERE';
+        let query = 'SELECT * FROM Flavors WHERE';
 
-        for (i = 0; i < flavors.length; i++) {
+        for (let i = 0; i < flavors.length; i++) {
             if (i == 0) {
                 query = query + ' fid=' + sqlconn.escape(flavors[i]);
             } else {
@@ -75,6 +74,7 @@ function flavorsExist(flavors) {
         query = query + ';';
 
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return reject(err);
             if (rows.length < flavors.length) return resolve(false);
             rows.forEach(row => {
                 if (!row.active) return resolve(false);
@@ -90,16 +90,11 @@ async function addPrices(cart){
     return new Promise((resolve, reject) => {
         // query to get the products that are in the cart from the database
         let query = 'SELECT * FROM Products WHERE pid IN (';
-        for(i = 0; i < cart.length; i++){
+        for(let i = 0; i < cart.length; i++){
             query += sqlconn.escape(cart[i].pid);
             if(i < cart.length - 1) query += ',';
         }
         query += ')';
-
-        //
-        console.log(query);
-        //
-
 
         // dictionaries for product and flavor prices
         let productPrices = {};
@@ -107,7 +102,7 @@ async function addPrices(cart){
 
         // execute query
         sqlconn.query(query, async (err, rows, fields) => {
-            if(err) return resolve(false);   
+            if (err) return reject(err);
 
             // add product prices to productPrices dictionary
             rows.forEach(row => {
@@ -129,7 +124,7 @@ async function addPrices(cart){
 
             // query to get the flavors that are in cartFlavors from the database
             query = 'SELECT * FROM Flavors WHERE fid IN (';
-            for(i = 0; i < cartFlavors.length; i++){
+            for(let i = 0; i < cartFlavors.length; i++){
                 query += sqlconn.escape(cartFlavors[i]);
                 if(i < cartFlavors.length - 1) query += ',';
             }
@@ -137,7 +132,7 @@ async function addPrices(cart){
             
             // execute query
             sqlconn.query(query, (err, rows, fields) => {
-                if(err) return resolve(false);       
+                if (err) return reject(err);
 
                 // add flavor prices to flavorPrices dictionary
                 rows.forEach(row => {
@@ -152,7 +147,7 @@ async function addPrices(cart){
 
 const complete = (resolve, cart, productPrices, flavorPrices ) => {
     // calculate and add the price of each order line in cart, based on product price, flavor prices, and amount
-    for(i = 0; i < cart.length; i++){
+    for(let i = 0; i < cart.length; i++){
         cart[i].price = productPrices[cart[i].pid];
         if (cart[i].pid === constants.CUSTOMIZED_ID) cart[i].flavors.forEach(flavor => cart[i].price += flavorPrices[flavor]);
         cart[i].price *= cart[i].amount;

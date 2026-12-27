@@ -1,18 +1,21 @@
+"use strict";
+
 const express = require("express");
 const router = express.Router();
 const Joi = require("joi");
 const authEmployeeToken = require("../middlewares/authEmployeeToken");
 const sqlconn = require("../helpers/sqlconn");
+const sendError = require('../helpers/sendError');
 const ingredientsExist = require('../helpers/ingredientsExist');
 
 const _ = require("lodash");
 
 // get all flavors
 router.get("/", (req, res) => {
-    query = "SELECT * FROM Flavors";
+    const query = "SELECT * FROM Flavors";
 
     sqlconn.query(query, function (err, rows, fields) {
-        if (err) return res.status(404).send("Unable to get flavors. " + err);
+        if (err) return sendError(res, 'Unable to get flavors.', err);
         return res.status(200).send(rows);
     });
 });
@@ -21,9 +24,10 @@ router.get("/", (req, res) => {
 router.get("/:id", (req, res) => {
     const fid = req.params.id;
 
-    query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
+    const query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get flavor.', err);
         const flavor = rows[0];
         if (!flavor)
             return res.status(404).send("Flavor with the given ID was not found.");
@@ -35,11 +39,12 @@ router.get("/:id", (req, res) => {
 router.get('/ingredients/:id', (req, res) => {
     const fid = req.params.id;
 
-    query = 'SELECT *, Flavors.name as fname FROM Flavors INNER JOIN Ingredients_Flavors ON \
+    const query = 'SELECT *, Flavors.name as fname FROM Flavors INNER JOIN Ingredients_Flavors ON \
     Flavors.fid = Ingredients_Flavors.fid INNER JOIN Ingredients ON \
     Ingredients_Flavors.iid = Ingredients.iid WHERE Flavors.fid=' + sqlconn.escape(fid);
 
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to get ingredients.', err);
         const ingredietsInFlavor = rows;
         if (!ingredietsInFlavor) return res.status(404).send('Ingredients in Flavor with the given ID were not found.');
         res.status(200).send(ingredietsInFlavor);
@@ -58,13 +63,15 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 
     // query to check if flavor exist
     let query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
-    let flavor;
 
-    // execute query
-    sqlconn.query(query, (err, rows, fields)=> {
-        flavor = rows[0];
-        if (!flavor) return res.status(400).send('Flavor does not exist.');
+    // stop here if the flavor does not exist, before anything is changed
+    const flavorExists = await new Promise((resolve, reject) => {
+        sqlconn.query(query, (err, rows, fields) => {
+            if (err) return reject(err);
+            resolve(rows.length > 0);
+        });
     });
+    if (!flavorExists) return res.status(400).send('Flavor does not exist.');
 
     // check if ingredients exist
     const ingredientsAreValid = await ingredientsExist(ingredients);
@@ -72,6 +79,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 
     // get a connection from connection pool 
     sqlconn.getConnection((err, connection)=>{
+        if (err) return sendError(res, 'Database error.', err);
         // start transaction
         connection.beginTransaction((err)=>{
 
@@ -79,7 +87,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                 connection.rollback(()=>{
                     connection.release();
                 });
-                return res.status(500).send('Database error. ' + err);
+                return sendError(res, 'Database error.', err);
             }
             else{
                 // query to delete existing ingredients in flavor
@@ -90,7 +98,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                         connection.rollback(() => {
                             connection.release();
                         });
-                        return res.status(500).send('Database error. ' + err);
+                        return sendError(res, 'Database error.', err);
                     }
                     else {
                         // if no ingredients to add, commit 
@@ -98,8 +106,12 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                             // commit transaction
                             connection.commit((err) => {
                                 if (err) {
-                                    return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                    return connection.rollback(() => {
+                                        connection.release();
+                                        sendError(res, 'Database error.', err);
+                                    });
                                 }
+                                connection.release();
                                 return res.status(200).send('Ingredients updated.');
                             });
                         } 
@@ -108,7 +120,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                             // query to insert new ingredients
                             query = 'INSERT INTO Ingredients_Flavors (fid, iid) VALUES ';
                             // add ingredients to query
-                            for (i = 0; i < ingredients.length; i++) {
+                            for (let i = 0; i < ingredients.length; i++) {
                                 query += '(' + connection.escape(fid) + ',' + connection.escape(ingredients[i]) + ')'
 
                                 if (i === ingredients.length - 1) query += ';';
@@ -120,12 +132,15 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                                     connection.rollback(() => {
                                         connection.release();
                                     });
-                                    return res.status(500).send('Database error. ' + err);
+                                    return sendError(res, 'Database error.', err);
                                 }
                                 // commit transaction
                                 connection.commit((err) => {
                                     if (err) {
-                                        return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                        return connection.rollback(() => {
+                                            connection.release();
+                                            sendError(res, 'Database error.', err);
+                                        });
                                     }
                                     connection.release();
                                     return res.status(200).send('Ingredients updated.');
@@ -143,11 +158,12 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 router.post('/:id', authEmployeeToken, (req, res) => {
     const fid = req.params.id;
     // query to check if flavor exist
-    query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
+    let query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        flavor = rows[0];
+        if (err) return sendError(res, 'Unable to update.', err);
+        let flavor = rows[0];
         if (!flavor) return res.status(400).send('Flavor does not exist.');
         
         else {
@@ -157,13 +173,14 @@ router.post('/:id', authEmployeeToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, (err, rows, fields) => {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
 
                 // query to get updated flavor
                 query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     flavor = rows[0];
                     return res.status(200).send(flavor);
                 });
@@ -176,11 +193,12 @@ router.post('/:id', authEmployeeToken, (req, res) => {
 router.delete('/:id', authEmployeeToken, (req, res) => {
     const fid = req.params.id;
     // query to check if flavor exist
-    query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
+    let query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        flavor = rows[0];
+        if (err) return sendError(res, 'Unable to update.', err);
+        let flavor = rows[0];
         if (!flavor) return res.status(400).send('Flavor does not exist.');
         
         else {
@@ -190,12 +208,13 @@ router.delete('/:id', authEmployeeToken, (req, res) => {
             
             // execute query
             sqlconn.query(query, (err, rows, fields) => {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated flavor
                 query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     flavor = rows[0];
                     return res.status(200).send(flavor);
                 });
@@ -217,7 +236,7 @@ router.post("/", authEmployeeToken, (req, res) => {
     };
 
     // query to insert flavor
-    query = 'INSERT INTO Flavors (name,price) \
+    let query = 'INSERT INTO Flavors (name,price) \
             VALUES (' +
             sqlconn.escape(flavor.name) + ',' +
             sqlconn.escape(flavor.price) + '); \
@@ -225,7 +244,7 @@ router.post("/", authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
-        if (err) return res.status(500).send("Unable to insert." + err);
+        if (err) return sendError(res, 'Unable to insert.', err);
         
         const fid = rows[0].insertId;
 
@@ -233,6 +252,7 @@ router.post("/", authEmployeeToken, (req, res) => {
         query = 'SELECT * FROM Flavors WHERE fid = ' + sqlconn.escape(fid);
         // execute query
         sqlconn.query(query, function (err, rows, fields) {
+            if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
             const flavor = rows[0];
             return res.status(200).send(flavor);
         });
@@ -247,14 +267,15 @@ router.put("/:id", authEmployeeToken, async (req, res) => {
 
     const fid = req.params.id;
 
-    updatedFlavor = _.pick(req.body, ["name", "price"]);
+    const updatedFlavor = _.pick(req.body, ["name", "price"]);
 
     // query to check if flavor exist
-    query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
+    let query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
 
     let flavor;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         flavor = rows[0];
         if (!flavor) return res.status(400).send("Flavor does not exist.");
 
@@ -269,12 +290,13 @@ router.put("/:id", authEmployeeToken, async (req, res) => {
                     " WHERE fid=" + sqlconn.escape(fid);
 
             sqlconn.query(query, function (err, rows, fields) {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
                 
                 // query to get updated flavor
                 query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
 
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     flavor = rows[0];
                     return res.status(200).send(flavor);
                 });

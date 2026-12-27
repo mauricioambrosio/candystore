@@ -1,3 +1,5 @@
+'use strict';
+
 const moment = require('moment');
 const express = require('express');
 const router = express.Router();
@@ -11,13 +13,17 @@ const authAdminToken = require('../middlewares/authAdminToken');
 const {isOrderValid, addPrices} = require('../helpers/orderHelpers');
 
 const sqlconn = require('../helpers/sqlconn');
+const sendError = require('../helpers/sendError');
 const sortList = require("../helpers/sortList");
+
+// columns returned to clients after an order update: never the card columns (cc_number, cc_expdate)
+const ORDER_COLUMNS = 'uoid, uid, date_time, total_price, del_address, phone_number, paid, status, status_changer_eid';
 
 // get orders
 router.get('/', authEmployeeToken, (req, res) => {
 
     // query to get orders with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -31,9 +37,9 @@ router.get('/', authEmployeeToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
-        userOrders = formatUserOrders(rows);
+        const userOrders = formatUserOrders(rows);
         // sort orders based on user order id 
         const sortedUserOrders = sortList(Object.values(userOrders), true, "uoid");
         // send orders
@@ -45,7 +51,7 @@ router.get('/', authEmployeeToken, (req, res) => {
 router.get('/me', authUserToken, (req, res) => {
 
     // query to get orders with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -59,9 +65,9 @@ router.get('/me', authUserToken, (req, res) => {
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format orders
-        userOrders = formatUserOrders(rows);    
+        const userOrders = formatUserOrders(rows);    
         // sort orders based on user order id
         const sortedUserOrders = sortList(Object.values(userOrders), true, "uoid");
         // send orders
@@ -73,7 +79,7 @@ router.get('/me', authUserToken, (req, res) => {
 router.get('/:id', authEmployeeToken, (req, res) => {
 
     // query to get order with data joined from all relevant tables
-    query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
+    const query = 'SELECT User_Orders.uoid as uoid, Users.firstname, Users.lastname, \
             User_Orders.uid as uid, date_time, total_price, del_address, status, \
             User_Orders.phone_number as phone_number, User_Order_Lines.uolid as uolid, Products.pid as pid, amount, \
             User_Order_Lines.price as price, Products.name as productName, Flavors.name as flavorName, \
@@ -86,44 +92,48 @@ router.get('/:id', authEmployeeToken, (req, res) => {
     
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
-        if (err) return res.status(404).send('Unable to get orders. ' + err);
+        if (err) return sendError(res, 'Unable to get orders.', err);
         // format order
-        userOrders = formatUserOrders(rows);
+        const userOrders = formatUserOrders(rows);
         // send order
         return res.status(200).send(userOrders[req.params.id]);
     });
 });
 
 // change order status to cancelled
-// only order owner can perform this operation
+// only order owner can perform this operation, and only while the order is open
 router.put('/cancel/:id', authUserToken, (req, res) => {
     
     const uoid = req.params.id;
     
     // query to check if order exists
-    query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
+    let query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
 
     let order;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         order = rows[0];
         if (!order) return res.status(400).send('Order does not exist.');
         else  {
             // if order does not belong to current user
             if (req.user.uid !== order.uid) return res.status(401).send('Access denied. Not allowed to perform operation.');
 
-            // query to change order status to cancelled and employee id of the status changer to null 
+            // query to change order status to cancelled and employee id of the status changer to null
+            // the status is checked here, because an employee can change it at the same moment
             query = 'UPDATE User_Orders SET \
                     status = "Cancelled", status_changer_eid = \
-                    NULL WHERE uoid = ' + sqlconn.escape(uoid);
+                    NULL WHERE uoid = ' + sqlconn.escape(uoid) + ' AND status = "Open"';
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
+                if (rows.affectedRows === 0) return res.status(400).send('Only open orders can be cancelled.');
                 // query to get updated order
-                query = 'SELECT * FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
+                query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     order = rows[0];
                     // send order
                     return res.status(200).send(order);
@@ -141,14 +151,15 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
     if (error) return res.status(400).send(error.details[0].message);
 
     const uoid = req.params.id;
-    updatedOrder = _.pick(req.body, ['status']);
+    const updatedOrder = _.pick(req.body, ['status']);
 
     // query to check if order exists
-    query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
+    let query = 'SELECT * FROM User_Orders WHERE uoid = ' + sqlconn.escape(uoid);
 
     let order;
     // execute query
     sqlconn.query(query, function (err, rows, fields) {
+        if (err) return sendError(res, 'Unable to update.', err);
         order = rows[0];
         if (!order) return res.status(400).send('Order does not exist.');
         else  {
@@ -160,12 +171,13 @@ router.put('/status/:id', authEmployeeToken, (req, res) => {
 
             // execute query
             sqlconn.query(query, function (err, rows, fields) {
-                if (err) return res.status(500).send('Unable to update.' + err);
+                if (err) return sendError(res, 'Unable to update.', err);
                 // query to get updated order
-                query = 'SELECT * FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
+                query = 'SELECT ' + ORDER_COLUMNS + ' FROM User_Orders WHERE uoid=' + sqlconn.escape(uoid);
                 
                 // execute query
                 sqlconn.query(query, function (err, rows, fields) {
+                    if (err) return sendError(res, 'Saved but unable to get the updated data.', err);
                     order = rows[0];
                     return res.status(200).send(order);
                 });
@@ -195,8 +207,6 @@ router.post('/', authUserToken, async (req, res) => {
     let query;
     // add prices to order lines in cart
     cart = await addPrices(cart);
-    // if unable to add prices
-    if (cart === false) return res.status(500).send('Internal server error.');
 
 
     let totalPrice = 0;
@@ -235,14 +245,14 @@ router.post('/', authUserToken, async (req, res) => {
 
     // get a connection from connection pool
     sqlconn.getConnection((err, connection)=>{
+        if (err) return sendError(res, 'Unable to complete order.', err);
         // start transaction
         connection.beginTransaction((err)=>{
             if(err){
                 connection.rollback(()=>{
                     connection.release();
                 });
-                console.log(err);
-                return res.status(500).send('Unable to complete order. ' + err);
+                return sendError(res, 'Unable to complete order.', err);
             }
             else{
                 // execute order
@@ -251,8 +261,7 @@ router.post('/', authUserToken, async (req, res) => {
                         connection.rollback(() => {
                             connection.release();
                         });
-                        console.log(err);
-                        return res.status(500).send('Unable to complete order. ' + err);
+                        return sendError(res, 'Unable to complete order.', err);
                     }
                     else {
 
@@ -260,7 +269,7 @@ router.post('/', authUserToken, async (req, res) => {
                         
                         // query to insert order lines
                         query = 'INSERT INTO User_Order_Lines (uoid, pid, amount, price) VALUES ';
-                        for (i = 0; i < cart.length; i++) {
+                        for (let i = 0; i < cart.length; i++) {
                             query += '(' + connection.escape(uoid) + ',' + connection.escape(cart[i].pid) + ',' + 
                                     connection.escape(cart[i].amount) + ',' + connection.escape(cart[i].price) + ')';
 
@@ -274,12 +283,11 @@ router.post('/', authUserToken, async (req, res) => {
                                 connection.rollback(() => {
                                     connection.release();
                                 });
-                                console.log(err);
-                                return res.status(500).send('Database error. ' + err);
+                                return sendError(res, 'Database error.', err);
                             } 
                             else {
-                                // query to get inserted order lines of customized product
-                                query = 'SELECT * FROM User_Order_Lines WHERE uoid=' + connection.escape(uoid) + ' AND pid=' + constants.CUSTOMIZED_ID + ';';
+                                // query to get inserted order lines of customized product, in the order of the cart
+                                query = 'SELECT * FROM User_Order_Lines WHERE uoid=' + connection.escape(uoid) + ' AND pid=' + constants.CUSTOMIZED_ID + ' ORDER BY uolid;';
 
                                 // execute query
                                 connection.query(query, (err, rows, fields) => {
@@ -290,52 +298,49 @@ router.post('/', authUserToken, async (req, res) => {
                                         connection.rollback(() => {
                                             connection.release();
                                         });
-                                        console.log(err);
-                                        return res.status(500).send('Database error. ' + err);
+                                        return sendError(res, 'Database error.', err);
                                     }
                                     else{
-                                        // query to insert flavors
-                                        query = 'INSERT INTO Customized_Flavors (uolid, fid) VALUES';            
-                                        const insertedFlavors = [];
-                                        // add flavors to query
-                                        for (i = 0; i < userOrderLines.length; i++) {
-                                            for (j = 0; j < customProducts[i].flavors.length; j++ ){
-                                                const flavor = customProducts[i].flavors[j];
-
-                                                query += '(' + connection.escape(userOrderLines[i].uolid) + ',' + connection.escape(flavor) + ')';
-                                                insertedFlavors.push(flavor);
-                                                if (j < customProducts[i].flavors.length - 1) query += ',';
-                                            }
-                                            if ( i === userOrderLines.length - 1 ) query += ';';
-                                            else if (customProducts[i+1].flavors.length !== 0) query += ',';
-                                        }
+                                        // one row for each flavor of each customized product
+                                        const flavorRows = [];
+                                        userOrderLines.forEach((line, index) => {
+                                            customProducts[index].flavors.forEach(fid => {
+                                                flavorRows.push('(' + connection.escape(line.uolid) + ',' + connection.escape(fid) + ')');
+                                            });
+                                        });
                                         // if no flavors, commit transaction
-                                        if (insertedFlavors.length===0){
+                                        if (flavorRows.length === 0) {
 
                                             connection.commit((err) => {
                                                 if (err) {
-                                                    return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                                    return connection.rollback(() => {
+                                                        connection.release();
+                                                        sendError(res, 'Database error.', err);
+                                                    });
                                                 }
                                                 connection.release();
                                                 return res.status(200).send('Order completed.');
                                             });
                                        
                                         } else {
+                                            // query to insert flavors
+                                            query = 'INSERT INTO Customized_Flavors (uolid, fid) VALUES ' + flavorRows.join(',') + ';';
                                             // execute query
                                             connection.query(query, (err, rows, fields) => {
                                                 if (err){                                                    
                                                     connection.rollback(() => {
                                                         connection.release();
                                                     });
-                                                    console.log(err);
-                                                    return res.status(500).send('Database error. ' + err);
+                                                    return sendError(res, 'Database error.', err);
                                                 } 
                                                 // commit transaction
                                                 else{
                                                     connection.commit((err) => {
                                                         if (err) {
-                                                            console.log(err);
-                                                            return connection.rollback(() => res.status(500).send('Database error. ' + err));
+                                                            return connection.rollback(() => {
+                                                                connection.release();
+                                                                sendError(res, 'Database error.', err);
+                                                            });
                                                         }
                                                         connection.release();
                                                         return res.status(200).send('Order completed.');
@@ -411,7 +416,7 @@ function validatePost(order) {
         cart: Joi.array().items(Joi.object().keys({
             pid: Joi.number().required(),
             flavors: Joi.array().items(Joi.number()).required(),
-            amount: Joi.number().default(1).min(1).required()
+            amount: Joi.number().integer().min(1).max(constants.MAX_ORDER_AMOUNT).required()
         })).required().min(1),
         ccard: Joi.object().keys({
             cc_number: Joi.string().min(8).max(32).required(),
