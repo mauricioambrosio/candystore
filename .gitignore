@@ -4,3 +4,9 @@ npm-debug.log
 .env
 .DS_Store
 candy-store-chat.txt
+
+# exported chat files
+/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.txt
+
+# internal notes, kept out of the public repository
+/docs/
