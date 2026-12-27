@@ -10,6 +10,8 @@ const mysqlConfig = {
     password: config.get('mysqlPassword'),
     database: config.get('mysqldb'),
     connectionLimit: 100,
+    // the package's default cannot carry emoji
+    charset: 'utf8mb4',
     multipleStatements: true
 };
 
