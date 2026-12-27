@@ -8,5 +8,6 @@ candy-store-chat.txt
 # exported chat files
 /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.txt
 
-# internal notes, kept out of the public repository
-/docs/
+# internal notes, kept out of the public repository, except the files listed here
+/docs/*
+!/docs/customer-write-flow.md

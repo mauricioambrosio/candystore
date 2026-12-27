@@ -188,6 +188,10 @@ test/            Automated tests
 sqlscripts.txt    MySQL tables and starting data
 ```
 
+## More documentation
+
+[Customer write flow](docs/customer-write-flow.md) follows each customer action from the website to the databases.
+
 ## Deployment
 
 The API runs on Heroku without a `Procfile`, because Heroku uses `npm start`. Set the six `CANDY_STORE_*` variables in the app's **Config Vars** before the first deploy, and use a different `CANDY_STORE_JWT_PRIVATE_KEY` for each deployment. Heroku sets `PORT` itself.
