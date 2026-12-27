@@ -1,3 +1,5 @@
+"use strict";
+
 const express = require("express");
 const router = express.Router();
 const Joi = require("joi");
@@ -10,7 +12,7 @@ const _ = require("lodash");
 
 // get all flavors
 router.get("/", (req, res) => {
-    query = "SELECT * FROM Flavors";
+    const query = "SELECT * FROM Flavors";
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get flavors.', err);
@@ -22,7 +24,7 @@ router.get("/", (req, res) => {
 router.get("/:id", (req, res) => {
     const fid = req.params.id;
 
-    query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
+    const query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get flavor.', err);
@@ -37,7 +39,7 @@ router.get("/:id", (req, res) => {
 router.get('/ingredients/:id', (req, res) => {
     const fid = req.params.id;
 
-    query = 'SELECT *, Flavors.name as fname FROM Flavors INNER JOIN Ingredients_Flavors ON \
+    const query = 'SELECT *, Flavors.name as fname FROM Flavors INNER JOIN Ingredients_Flavors ON \
     Flavors.fid = Ingredients_Flavors.fid INNER JOIN Ingredients ON \
     Ingredients_Flavors.iid = Ingredients.iid WHERE Flavors.fid=' + sqlconn.escape(fid);
 
@@ -118,7 +120,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                             // query to insert new ingredients
                             query = 'INSERT INTO Ingredients_Flavors (fid, iid) VALUES ';
                             // add ingredients to query
-                            for (i = 0; i < ingredients.length; i++) {
+                            for (let i = 0; i < ingredients.length; i++) {
                                 query += '(' + connection.escape(fid) + ',' + connection.escape(ingredients[i]) + ')'
 
                                 if (i === ingredients.length - 1) query += ';';
@@ -156,12 +158,12 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 router.post('/:id', authEmployeeToken, (req, res) => {
     const fid = req.params.id;
     // query to check if flavor exist
-    query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
+    let query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to update.', err);
-        flavor = rows[0];
+        let flavor = rows[0];
         if (!flavor) return res.status(400).send('Flavor does not exist.');
         
         else {
@@ -191,12 +193,12 @@ router.post('/:id', authEmployeeToken, (req, res) => {
 router.delete('/:id', authEmployeeToken, (req, res) => {
     const fid = req.params.id;
     // query to check if flavor exist
-    query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
+    let query = 'SELECT * FROM Flavors WHERE fid=' + sqlconn.escape(fid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to update.', err);
-        flavor = rows[0];
+        let flavor = rows[0];
         if (!flavor) return res.status(400).send('Flavor does not exist.');
         
         else {
@@ -234,7 +236,7 @@ router.post("/", authEmployeeToken, (req, res) => {
     };
 
     // query to insert flavor
-    query = 'INSERT INTO Flavors (name,price) \
+    let query = 'INSERT INTO Flavors (name,price) \
             VALUES (' +
             sqlconn.escape(flavor.name) + ',' +
             sqlconn.escape(flavor.price) + '); \
@@ -265,10 +267,10 @@ router.put("/:id", authEmployeeToken, async (req, res) => {
 
     const fid = req.params.id;
 
-    updatedFlavor = _.pick(req.body, ["name", "price"]);
+    const updatedFlavor = _.pick(req.body, ["name", "price"]);
 
     // query to check if flavor exist
-    query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
+    let query = "SELECT * FROM Flavors WHERE fid=" + sqlconn.escape(fid);
 
     let flavor;
     // execute query

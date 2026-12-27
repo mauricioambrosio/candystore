@@ -1,3 +1,5 @@
+'use strict';
+
 const sqlconn = require('../helpers/sqlconn');
 
 // check if engredients exist in the database
@@ -6,9 +8,9 @@ function ingredientsExist(ingredients) {
 
         if (ingredients.length == 0) return resolve(true);
 
-        query = 'SELECT * FROM Ingredients WHERE';
+        let query = 'SELECT * FROM Ingredients WHERE';
 
-        for (i = 0; i < ingredients.length; i++) {
+        for (let i = 0; i < ingredients.length; i++) {
             if (i == 0) {
                 query = query + ' iid=' + sqlconn.escape(ingredients[i]);
             } else {

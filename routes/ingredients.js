@@ -1,3 +1,5 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
@@ -10,7 +12,7 @@ const _ = require('lodash');
 // get all ingredients
 router.get('/', (req, res) => {
 
-    query = 'SELECT * FROM Ingredients';
+    const query = 'SELECT * FROM Ingredients';
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get ingredients.', err);
@@ -22,7 +24,7 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
     const iid = req.params.id;
 
-    query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
+    const query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get ingredient.', err);
@@ -44,7 +46,7 @@ router.post('/', authEmployeeToken, (req, res) => {
     }
 
     // query to insert ingredient
-    query = 'INSERT INTO Ingredients (name, vendor) \
+    let query = 'INSERT INTO Ingredients (name, vendor) \
             VALUES (' + 
             sqlconn.escape(ingredient.name) + ',' + 
             sqlconn.escape(ingredient.vendor) + '); \
@@ -75,10 +77,10 @@ router.put('/:id', authEmployeeToken, (req, res) => {
 
     const iid = req.params.id;
 
-    updatedIngredient = _.pick(req.body, ['name', 'vendor']);
+    const updatedIngredient = _.pick(req.body, ['name', 'vendor']);
 
     // query to check if ingredient exist
-    query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
+    let query = 'SELECT * FROM Ingredients WHERE iid=' + sqlconn.escape(iid);
 
     let ingredient;
     // execute query

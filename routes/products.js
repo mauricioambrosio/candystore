@@ -1,3 +1,5 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const Joi = require('joi');
@@ -11,7 +13,7 @@ const _ = require('lodash');
 
 // get all products
 router.get('/', (req, res) => {
-    query = 'SELECT * FROM Products';
+    const query = 'SELECT * FROM Products';
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get products.', err);
@@ -23,7 +25,7 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
     const pid = req.params.id;
 
-    query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
+    const query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
 
     sqlconn.query(query, function (err, rows, fields) {
         if (err) return sendError(res, 'Unable to get product.', err);
@@ -37,7 +39,7 @@ router.get('/:id', (req, res) => {
 router.get('/ingredients/:id', (req, res) => {
     const pid = req.params.id;
 
-    query = 'SELECT *, Products.name as pname FROM Products INNER JOIN Ingredients_Products ON \
+    const query = 'SELECT *, Products.name as pname FROM Products INNER JOIN Ingredients_Products ON \
     Products.pid = Ingredients_Products.pid INNER JOIN Ingredients ON \
     Ingredients_Products.iid = Ingredients.iid WHERE Products.pid=' + sqlconn.escape(pid);
 
@@ -117,7 +119,7 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
                             // query to insert new ingredients
                             query = 'INSERT INTO Ingredients_Products (pid, iid) VALUES ';
                             // add ingredients to query
-                            for (i = 0; i < ingredients.length; i++) {
+                            for (let i = 0; i < ingredients.length; i++) {
                                 query += '(' + connection.escape(pid) + ',' + connection.escape(ingredients[i]) + ')'
 
                                 if (i === ingredients.length - 1) query += ';';
@@ -155,12 +157,12 @@ router.post('/ingredients/:id', authEmployeeToken, async (req, res) => {
 router.post('/:id', authEmployeeToken, (req, res) => {
     const pid = req.params.id;
     // query to check if flavor exist
-    query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
+    let query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to update.', err);
-        product = rows[0];
+        let product = rows[0];
         if (!product) return res.status(400).send('Product does not exist.');
         
         else {
@@ -189,12 +191,12 @@ router.post('/:id', authEmployeeToken, (req, res) => {
 router.delete('/:id', authEmployeeToken, (req, res) => {
     const pid = req.params.id;
     // query to check if product exist
-    query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
+    let query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
 
     // execute query
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to update.', err);
-        product = rows[0];
+        let product = rows[0];
         if (!product) return res.status(400).send('Product does not exist.');
         
         else {
@@ -233,7 +235,7 @@ router.post('/', authEmployeeToken, (req, res) => {
     }
 
     // query to insert product
-    query = 'INSERT INTO Products (name,price) \
+    let query = 'INSERT INTO Products (name,price) \
             VALUES ('+
             sqlconn.escape(product.name) + ',' +
             sqlconn.escape(product.price) + '); \
@@ -263,10 +265,10 @@ router.put('/:id', authEmployeeToken, (req, res) => {
 
     const pid = req.params.id;
 
-    updatedProduct = _.pick(req.body, ['name', 'price']);
+    const updatedProduct = _.pick(req.body, ['name', 'price']);
 
     // query to check if flavor exist
-    query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
+    let query = 'SELECT * FROM Products WHERE pid=' + sqlconn.escape(pid);
 
     let product;
     // execute query

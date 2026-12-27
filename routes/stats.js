@@ -1,3 +1,5 @@
+'use strict';
+
 const express = require('express');
 const router = express.Router();
 const authAdminToken = require('../middlewares/authAdminToken');
@@ -12,14 +14,14 @@ const _ = require('lodash');
 router.get('/', authEmployeeToken, (req, res) => {
 
     // query to get revenue, number of orders, and average spent per order
-    query = "SELECT SUM(User_Orders.total_price) as total_revenue, COUNT(User_Orders.uoid) \
+    let query = "SELECT SUM(User_Orders.total_price) as total_revenue, COUNT(User_Orders.uoid) \
             as n_orders, AVG(User_Orders.total_price) as average_order FROM User_Orders \
             WHERE status != 'Cancelled'; ";
 
     sqlconn.query(query, (err, rows, fields) => {
         if (err) return sendError(res, 'Unable to get stats.', err);
         // add to stats
-        stats = rows[0];
+        const stats = rows[0];
         
         // query to get products sold
         query = "SELECT Products.pid, Products.name, Products.price, SUM(User_Order_Lines.amount) as n_sold \
@@ -77,7 +79,7 @@ router.get('/', authEmployeeToken, (req, res) => {
 // get products sold
 router.get('/products', authEmployeeToken, (req, res) => {
 
-    query = 'SELECT Products.pid, Products.name, Products.price, \
+    const query = 'SELECT Products.pid, Products.name, Products.price, \
             COUNT(User_Order_Lines.uolid) as n_sold \
             FROM Products INNER JOIN User_Order_Lines \
             ON Products.pid = User_Order_Lines.pid GROUP BY Products.pid; ';
@@ -91,7 +93,7 @@ router.get('/products', authEmployeeToken, (req, res) => {
 // get flavors sold
 router.get('/flavors', authEmployeeToken, (req, res) => {
 
-    query = 'SELECT Flavors.fid, Flavors.name, Flavors.price, \
+    const query = 'SELECT Flavors.fid, Flavors.name, Flavors.price, \
             COUNT(Customized_Flavors.cfid) as n_sold \
             FROM Flavors INNER JOIN Customized_Flavors \
             ON Flavors.fid = Customized_Flavors.fid GROUP BY Flavors.fid; ';

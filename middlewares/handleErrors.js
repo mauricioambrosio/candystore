@@ -1,3 +1,5 @@
+'use strict';
+
 const sendError = require('../helpers/sendError');
 
 // last middleware: replaces the default Express error page, which can show clients a stack trace
