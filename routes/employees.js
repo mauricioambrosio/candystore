@@ -166,7 +166,7 @@ function validatePost(employee) {
         lastname: Joi.string().min(1).max(64).required(),
         ssn: Joi.string().max(32).allow(null, ""),
         email: Joi.string().min(1).max(64).email().required(),
-        password: Joi.string().min(1).max(128).required(),
+        password: Joi.string().min(constants.MIN_PASSWORD_LENGTH).max(constants.MAX_PASSWORD_LENGTH).required(),
         rid: Joi.number()
     };
 

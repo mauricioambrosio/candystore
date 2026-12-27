@@ -173,7 +173,7 @@ const catalog = name => [
     ])
 ];
 const names = { firstname: 'A', lastname: 'B' };
-const signup = { ...names, email: 'new@example.com', password: 'correct' };
+const signup = { ...names, email: 'new@example.com', password: 'long enough' };
 const login = { email: 'test@example.com', password: 'correct' };
 const people = (name, own, create) => [
     ...[1, 2].map(n => ['POST', `/${name}`, create, signup, /^SELECT/, n]),

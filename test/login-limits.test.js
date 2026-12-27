@@ -1,4 +1,4 @@
-// Failed logins are limited.
+// Failed logins are limited, and new passwords have a minimum length.
 // Runs the real index.js offline: the MySQL pool is replaced with a small in-memory fake,
 // and only the clock's date is faked, so nothing waits.
 'use strict';
@@ -20,6 +20,7 @@ const { test, before, after, beforeEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const mysql = require('mysql');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const express = require('express');
 
 const MINUTE = 60 * 1000;
@@ -295,3 +296,24 @@ test('older accounts can log in with a short or a 128-character password', async
     await assertLogsIn('ana@example.com', {}, 'a');
     await assertLogsIn('long@example.com', {}, long);
 });
+
+const admin = jwt.sign({ eid: 1, rid: 2 }, process.env.CANDY_STORE_JWT_PRIVATE_KEY, { expiresIn: '10y' });
+for (const [url, table, headers] of [['/users', 'Users', {}], ['/employees', 'Employees', { 'x-auth-token': admin }]]) {
+    test(`${url}: new passwords need 8 to 64 characters`, async () => {
+        const create = (password, email) =>
+            post(url, { email, password, firstname: 'New', lastname: 'Person' }, headers);
+        const before = tables[table].length;
+
+        let res = await create('x'.repeat(7), 'new1@example.com');
+        assert.equal(res.status, 400);
+        assert.equal(res.text, '"password" length must be at least 8 characters long');
+        res = await create('x'.repeat(65), 'new1@example.com');
+        assert.equal(res.status, 400);
+        assert.equal(res.text, '"password" length must be less than or equal to 64 characters long');
+        assert.equal(tables[table].length, before);
+
+        assert.equal((await create('x'.repeat(8), 'new1@example.com')).status, 200);
+        assert.equal((await create('x'.repeat(64), 'new2@example.com')).status, 200);
+        assert.equal(tables[table].length, before + 2);
+    });
+}
