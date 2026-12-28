@@ -226,7 +226,7 @@ router.delete('/:id', authEmployeeToken, (req, res) => {
 // post product
 router.post('/', authEmployeeToken, (req, res) => {
     // validate body
-    const { error } = validatePost(req.body); 
+    const { error, value } = validatePost(req.body); 
     if (error) return res.status(400).send(error.details[0].message);
 
     const product = {
@@ -234,11 +234,15 @@ router.post('/', authEmployeeToken, (req, res) => {
         price: req.body.price
     }
 
+    // the validator has trimmed the description. Without one, the column's default (NULL) is used
+    const hasDescription = Boolean(value.description);
+
     // query to insert product
-    let query = 'INSERT INTO Products (name,price) \
+    let query = 'INSERT INTO Products (name,price' + (hasDescription ? ',description' : '') + ') \
             VALUES ('+
             sqlconn.escape(product.name) + ',' +
-            sqlconn.escape(product.price) + '); \
+            sqlconn.escape(product.price) +
+            (hasDescription ? ',' + sqlconn.escape(value.description) : '') + '); \
             SELECT LAST_INSERT_ID();';
 
     // execute query
@@ -260,7 +264,7 @@ router.post('/', authEmployeeToken, (req, res) => {
 
 router.put('/:id', authEmployeeToken, (req, res) => {
     // validate body
-    const { error } = validatePut(req.body);
+    const { error, value } = validatePut(req.body);
     if (error) return res.status(400).send(error.details[0].message);
 
     const pid = req.params.id;
@@ -278,13 +282,13 @@ router.put('/:id', authEmployeeToken, (req, res) => {
         if (!product) return res.status(400).send('Product does not exist.');
         
         else  {
-            // if body does not include a field, take its current value in the database
-            if (updatedProduct.name == null) updatedProduct.name = product.name;
-            if (updatedProduct.price == null) updatedProduct.price = product.price;
-
+            // if body does not include a field, it keeps its value in the database (name=name).
+            // the value read above may be old by now, and writing it back could undo another edit
             query = 'UPDATE Products SET\
-                    name=' + sqlconn.escape(updatedProduct.name) +
-                    ',price=' + sqlconn.escape(updatedProduct.price) +
+                    name=' + (updatedProduct.name == null ? 'name' : sqlconn.escape(updatedProduct.name)) +
+                    ',price=' + (updatedProduct.price == null ? 'price' : sqlconn.escape(updatedProduct.price)) +
+                    // null or empty text removes the description
+                    (value.description === undefined ? '' : ',description=' + sqlconn.escape(value.description || null)) +
                     ' WHERE pid=' + sqlconn.escape(pid);
 
             sqlconn.query(query, function (err, rows, fields) {
@@ -316,6 +320,7 @@ function validatePost(product) {
     const schema = {
         name: Joi.string().max(64).required(),
         price: Joi.number(),
+        description: Joi.string().trim().max(255).allow(null, "")
     }
     return Joi.validate(product, schema);
 }
@@ -324,7 +329,8 @@ function validatePost(product) {
 function validatePut(product) {
     const schema = {
         name: Joi.string().max(64).allow(null),
-        price: Joi.number().allow(null)
+        price: Joi.number().allow(null),
+        description: Joi.string().trim().max(255).allow(null, "")
     }
     return Joi.validate(product, schema);
 }

@@ -72,6 +72,16 @@ VALUES ('admin@example.com', '<hash>', 'First', 'Last', CURDATE(), 2);
 
 Role 1 is a cashier and role 2 is an admin.
 
+### Updating an existing database
+
+`sqlscripts.txt` already has every change. For a database made with an earlier version, run the migration **before** starting the new API version:
+
+```
+mysql -h <host> -u <user> -p <database> < migrations/add-product-descriptions.sql
+```
+
+It adds `Products.description` and describes sixteen products. It works on MariaDB and MySQL 8, and can be run again safely: it only fills in products without a description. Running it again also brings back a description that was removed on purpose from one of those products.
+
 ## Configuration
 
 | Variable | What it is |
@@ -107,6 +117,10 @@ curl -X POST http://localhost:3000/api/login/c \
 curl http://localhost:3000/api/orders/me -H "x-auth-token: <token>"
 ```
 
+New passwords need 8 to 64 characters.
+
+After 5 failed logins to one account from the same address, more attempts get a 429 answer for up to 15 minutes, even with the right password. The `Retry-After` header says how many seconds to wait. There are also limits of 20 failed logins per address and 50 per account. The counts are kept in memory, so a restart clears them, and they only work with a single running process.
+
 Tokens last 12 hours. Registering a customer also returns one, in the `x-auth-token` header of the answer.
 
 ### Endpoints
@@ -125,11 +139,11 @@ Tokens last 12 hours. Registering a customer also returns one, in the `x-auth-to
 | `GET /employees`, `GET /employees/:eid` | Admin | List employees, or get one |
 | `GET /employees/me`, `PUT /employees/me` | Employee | Read or update your own profile |
 | `GET /products`, `GET /products/:id` | Everyone | List products, or get one |
-| `POST /products`, `PUT /products/:id` | Employee | Add or edit a product |
+| `POST /products`, `PUT /products/:id` | Employee | Add or edit a product, with an optional `description` |
 | `DELETE /products/:id`, `POST /products/:id` | Employee | Delete or restore a product |
 | `GET /products/ingredients/:id` | Everyone | List a product's ingredients |
 | `POST /products/ingredients/:id` | Employee | Replace a product's ingredients |
-| `/flavors` | As for products | The same eight endpoints, for flavors |
+| `/flavors` | As for products | The same eight endpoints, for flavors, without descriptions |
 | `GET /ingredients`, `GET /ingredients/:id` | Everyone | List ingredients, or get one |
 | `POST /ingredients`, `PUT /ingredients/:id` | Employee | Add or edit an ingredient |
 | `POST /orders` | Customer | Place an order |
@@ -144,6 +158,10 @@ Tokens last 12 hours. Registering a customer also returns one, in the `x-auth-to
 | `GET /stats/products`, `GET /stats/flavors` | Employee | Count sales by product or by flavor |
 
 Deleted products and flavors are kept and marked inactive, so old orders still show them.
+
+### Product descriptions
+
+Products have a `description`, which is text or `null`. When adding or editing a product, it can have up to 255 characters, not counting spaces around it. In `PUT /products/:id`, leave it out to keep the current one, or send `null` or `""` to remove it.
 
 ### Placing an order
 
@@ -173,6 +191,7 @@ Deleted products and flavors are kept and marked inactive, so old orders still s
 | 401 | The login expired (`Token expired.`), or this account is not allowed to do that |
 | 403 | No token was sent |
 | 404 | There is no product, flavor, ingredient or review with that ID |
+| 429 | Too many failed logins. Try again later |
 | 500 | The API or a database failed |
 
 ## Project structure
@@ -181,10 +200,11 @@ Deleted products and flavors are kept and marked inactive, so old orders still s
 index.js         Starts the app and connects the routes
 routes/          Endpoints and validation, one file per topic
 middlewares/     Login checks and the general error answer
-helpers/         Database connections, tokens, order checks and prices
+helpers/         Database connections, tokens, login limits, order checks and prices
 models/          The MongoDB review model
 config/          Links environment variables to settings
 test/            Automated tests
+migrations/      Changes for existing MySQL databases
 sqlscripts.txt    MySQL tables and starting data
 ```
 
@@ -194,7 +214,7 @@ sqlscripts.txt    MySQL tables and starting data
 
 ## Deployment
 
-The API runs on Heroku without a `Procfile`, because Heroku uses `npm start`. Set the six `CANDY_STORE_*` variables in the app's **Config Vars** before the first deploy, and use a different `CANDY_STORE_JWT_PRIVATE_KEY` for each deployment. Heroku sets `PORT` itself.
+The API runs on Heroku without a `Procfile`, because Heroku uses `npm start`. Set the six `CANDY_STORE_*` variables in the app's **Config Vars** before the first deploy, and use a different `CANDY_STORE_JWT_PRIVATE_KEY` for each deployment. Heroku sets `PORT` itself. Run one dyno: the login limits are kept in memory. They also need exactly one proxy in front of the API, as on Heroku, to see the real client address.
 
 ```
 heroku create <app-name> --remote <remote-name> --buildpack heroku/nodejs

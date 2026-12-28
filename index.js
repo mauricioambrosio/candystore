@@ -39,6 +39,10 @@ process.on("unhandledRejection", (ex) => {
 
 const app = express();
 
+// the host's router adds the real client address at the end of X-Forwarded-For.
+// trust only that last entry, because clients can send the header themselves
+app.set("trust proxy", 1);
+
 // use json on body of requests
 app.use(express.json());
 // use url encoded

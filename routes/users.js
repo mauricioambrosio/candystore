@@ -162,7 +162,7 @@ function validatePost(user) {
         firstname: Joi.string().min(1).max(64).required(),
         lastname: Joi.string().min(1).max(64).required(),
         email: Joi.string().min(1).max(64).email().required(),
-        password: Joi.string().min(1).max(128).required()
+        password: Joi.string().min(constants.MIN_PASSWORD_LENGTH).max(constants.MAX_PASSWORD_LENGTH).required()
     };
 
     return Joi.validate(user, schema);
