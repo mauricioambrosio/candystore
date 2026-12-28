@@ -80,7 +80,7 @@ Role 1 is a cashier and role 2 is an admin.
 mysql -h <host> -u <user> -p <database> < migrations/add-product-descriptions.sql
 ```
 
-It adds `Products.description` and describes the seven original products. It works on MariaDB and MySQL 8, and can be run again safely: it only fills in products without a description. Running it again also brings back a description that was removed on purpose from one of those products.
+It adds `Products.description` and describes sixteen products. It works on MariaDB and MySQL 8, and can be run again safely: it only fills in products without a description. Running it again also brings back a description that was removed on purpose from one of those products.
 
 ## Configuration
 

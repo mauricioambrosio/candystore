@@ -1,4 +1,4 @@
--- Adds Products.description and describes the seven original products.
+-- Adds Products.description and describes sixteen products.
 -- For databases created before this column was in sqlscripts.txt. Run it before the new API version:
 --   mysql -h <host> -u <user> -p <database> < migrations/add-product-descriptions.sql
 -- Works on MariaDB and MySQL 8, and can be run more than once.
@@ -23,5 +23,14 @@ UPDATE Products SET description = CASE TRIM(name)
     WHEN 'Mint Gum' THEN 'Cool, crisp mint flavor in a smooth, springy gum with a bright and tingly finish.'
     WHEN 'Mango Lollipop' THEN 'Lush, tropical mango flavor in a glossy, hard candy that melts slowly and sweetly.'
     WHEN 'Apple Lollipop' THEN 'Crisp, tangy apple flavor in a smooth, hard candy with a sweet and juicy finish.'
+    WHEN 'Mango Gum' THEN 'Lush, tropical mango flavor in a soft, springy gum with a sweet and sunny finish.'
+    WHEN 'Apple Gum' THEN 'Crisp, tangy apple flavor in a smooth, bouncy gum with a fresh and juicy finish.'
+    WHEN 'Pineapple Gum' THEN 'Bright, tangy pineapple flavor in a soft, springy gum with a sweet, tropical finish.'
+    WHEN 'Strawberry Lollipop' THEN 'Sweet, juicy strawberry flavor in a glossy, hard candy with a bright, fruity finish.'
+    WHEN 'Chocolate Lollipop' THEN 'Rich, velvety chocolate flavor in a smooth, hard candy that melts slowly and sweetly.'
+    WHEN 'Vanilla Lollipop' THEN 'Warm, mellow vanilla flavor in a glossy, hard candy with a gentle, creamy finish.'
+    WHEN 'Banana Lollipop' THEN 'Ripe, mellow banana flavor in a smooth, hard candy with a sweet, rounded finish.'
+    WHEN 'Pineapple Lollipop' THEN 'Bright, tangy pineapple flavor in a glossy, hard candy with a juicy, tropical finish.'
+    WHEN 'Mint Lollipop' THEN 'Cool, crisp mint flavor in a smooth, hard candy with a bright and tingly finish.'
 END
 WHERE description IS NULL;
